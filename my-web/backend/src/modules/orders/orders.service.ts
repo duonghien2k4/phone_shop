@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   Injectable,
   Logger,
@@ -47,8 +48,10 @@ export class OrdersService {
 
   private getStripe(): Stripe {
     const secretKey = this.configService.get<string>('stripe.secretKey');
-    if (!secretKey) {
-      throw new BadRequestException('Stripe chưa được cấu hình trên backend');
+    if (!secretKey || !/^sk_(test|live)_/.test(secretKey)) {
+      throw new BadRequestException(
+        'SECRET_STRIPE_KEY phải là secret key dạng sk_test_... hoặc sk_live_...',
+      );
     }
     return new Stripe(secretKey);
   }
@@ -64,21 +67,39 @@ export class OrdersService {
     }
 
     const stripe = this.getStripe();
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      line_items: order.items.map((item) => ({
-        price_data: {
-          currency: 'vnd',
-          product_data: { name: `${item.productName} - ${item.storage} ${item.color}` },
-          unit_amount: Math.round(Number(item.unitPrice)),
-        },
-        quantity: item.quantity,
-      })),
-      customer_email: (await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email,
-      success_url: `${this.configService.get<string>('frontendUrl')}/orders/${order.id}?payment=success`,
-      cancel_url: `${this.configService.get<string>('frontendUrl')}/checkout?payment=cancelled`,
-      metadata: { orderId: String(order.id) },
-    });
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        line_items: order.items.map((item) => ({
+          price_data: {
+            currency: 'vnd',
+            product_data: {
+              name: `${item.productName} - ${item.storage} ${item.color}`,
+            },
+            unit_amount: Math.round(Number(item.unitPrice)),
+          },
+          quantity: item.quantity,
+        })),
+        customer_email: (
+          await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { email: true },
+          })
+        )?.email,
+        success_url: `${this.configService.get<string>('frontendUrl')}/orders/${order.id}?payment=success`,
+        cancel_url: `${this.configService.get<string>('frontendUrl')}/checkout?payment=cancelled`,
+        metadata: { orderId: String(order.id) },
+      });
+    } catch (error) {
+      const stripeError = error as Stripe.errors.StripeError;
+      this.logger.error(
+        `Stripe checkout failed (${stripeError.code ?? stripeError.type ?? 'unknown'}): ${stripeError.message ?? String(error)}`,
+      );
+      throw new BadGatewayException(
+        'Không thể kết nối Stripe. Kiểm tra secret key và chế độ Test/Live trên backend.',
+      );
+    }
 
     await this.prisma.payment.upsert({
       where: { orderId: order.id },
@@ -100,12 +121,18 @@ export class OrdersService {
   }
 
   async handleStripeWebhook(signature: string | undefined, rawBody?: Buffer) {
-    const webhookSecret = this.configService.get<string>('stripe.webhookSecret');
+    const webhookSecret = this.configService.get<string>(
+      'stripe.webhookSecret',
+    );
     if (!signature || !rawBody || !webhookSecret) {
       throw new BadRequestException('Stripe webhook chưa được cấu hình đầy đủ');
     }
     const stripe = this.getStripe();
-    const event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+    const event = stripe.webhooks.constructEvent(
+      rawBody,
+      signature,
+      webhookSecret,
+    );
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object as Stripe.Checkout.Session;
       const orderId = Number(session.metadata?.orderId);
@@ -113,7 +140,11 @@ export class OrdersService {
         await this.prisma.$transaction([
           this.prisma.payment.updateMany({
             where: { orderId },
-            data: { status: 'PAID', paidAt: new Date(), gatewayData: session as unknown as object },
+            data: {
+              status: 'PAID',
+              paidAt: new Date(),
+              gatewayData: session as unknown as object,
+            },
           }),
           this.prisma.order.update({
             where: { id: orderId },
@@ -182,11 +213,15 @@ export class OrdersService {
       // Filter only selected items if variantIds are provided
       const targetItems =
         dto.variantIds && dto.variantIds.length > 0
-          ? cart.items.filter((item) => dto.variantIds!.includes(item.variantId))
+          ? cart.items.filter((item) =>
+              dto.variantIds!.includes(item.variantId),
+            )
           : cart.items;
 
       if (!targetItems.length) {
-        throw new BadRequestException('Không có sản phẩm nào được chọn để thanh toán');
+        throw new BadRequestException(
+          'Không có sản phẩm nào được chọn để thanh toán',
+        );
       }
 
       // Reserve stock atomically so concurrent orders cannot oversell.
@@ -206,7 +241,8 @@ export class OrdersService {
         `;
 
         if (updateResult === 0) {
-          const itemName = `${item.variant.product.name} (${item.variant.storage || ''} ${item.variant.color || ''})`.trim();
+          const itemName =
+            `${item.variant.product.name} (${item.variant.storage || ''} ${item.variant.color || ''})`.trim();
           throw new BadRequestException(
             `Sản phẩm "${itemName}" đã hết hàng hoặc không đủ số lượng trong kho.`,
           );
@@ -231,13 +267,18 @@ export class OrdersService {
           !voucher.isActive ||
           (voucher.startsAt && voucher.startsAt > now) ||
           (voucher.expiresAt && voucher.expiresAt < now) ||
-          (voucher.usageLimit !== null && voucher.usedCount >= voucher.usageLimit)
+          (voucher.usageLimit !== null &&
+            voucher.usedCount >= voucher.usageLimit)
         ) {
-          throw new BadRequestException('Mã giảm giá không hợp lệ hoặc đã hết hạn');
+          throw new BadRequestException(
+            'Mã giảm giá không hợp lệ hoặc đã hết hạn',
+          );
         }
 
         if (subtotal < Number(voucher.minOrderValue)) {
-          throw new BadRequestException('Đơn hàng chưa đạt giá trị tối thiểu của mã giảm giá');
+          throw new BadRequestException(
+            'Đơn hàng chưa đạt giá trị tối thiểu của mã giảm giá',
+          );
         }
 
         discount =
@@ -275,13 +316,17 @@ export class OrdersService {
       }
 
       if ((dto.discount ?? 0) !== discount) {
-        throw new BadRequestException('Mức giảm giá đã thay đổi. Vui lòng tải lại checkout');
+        throw new BadRequestException(
+          'Mức giảm giá đã thay đổi. Vui lòng tải lại checkout',
+        );
       }
 
       const total = subtotal + shippingFee - discount;
 
       if (total < 0) {
-        throw new BadRequestException('Giảm giá không được lớn hơn tổng đơn hàng');
+        throw new BadRequestException(
+          'Giảm giá không được lớn hơn tổng đơn hàng',
+        );
       }
 
       const order = await transaction.order.create({
@@ -310,7 +355,8 @@ export class OrdersService {
                 imageUrl: item.variant.imageUrl,
                 quantity: item.quantity,
                 unitPrice: unitPrice.toString(),
-                unitCostSnapshot: item.variant.purchasePrice?.toString() ?? null,
+                unitCostSnapshot:
+                  item.variant.purchasePrice?.toString() ?? null,
                 total: (unitPrice * item.quantity).toString(),
               };
             }),
@@ -347,7 +393,11 @@ export class OrdersService {
         return order;
       }
 
-      await this.sendOrderConfirmationEmail(user.email, user.profile?.fullName, order);
+      await this.sendOrderConfirmationEmail(
+        user.email,
+        user.profile?.fullName,
+        order,
+      );
     } catch (error) {
       this.logger.error(
         `Order ${order.id} was created, but its confirmation email could not be sent`,
@@ -388,12 +438,65 @@ export class OrdersService {
     };
     const currency = (value: Prisma.Decimal) =>
       `${Number(value).toLocaleString('vi-VN')} đ`;
+    const escapeHtml = (value: string) =>
+      value
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
     const orderItems = order.items
       .map((item, index) => {
         const variant = [item.storage, item.color].filter(Boolean).join(' / ');
         return `${index + 1}. ${item.productName}${variant ? ` (${variant})` : ''} x ${item.quantity} - ${currency(item.total)}`;
       })
       .join('\n');
+    const orderItemsList = order.items.map((item) => {
+      const variant = [item.storage, item.color].filter(Boolean).join(' / ');
+      return {
+        name: item.productName,
+        productName: item.productName,
+        product_name: item.productName,
+        variant: variant || 'Mặc định',
+        productVariant: variant || 'Mặc định',
+        quantity: item.quantity,
+        unit_price: currency(item.unitPrice),
+        itemTotal: currency(item.total),
+        line_total: currency(item.total),
+        image_url: item.imageUrl ?? '',
+      };
+    });
+    const orderItemsHtml = orderItemsList
+      .map(
+        (item) => `
+          <tr>
+            <td style="padding:10px;border-bottom:1px solid #eee">${escapeHtml(item.product_name)}</td>
+            <td style="padding:10px;border-bottom:1px solid #eee">${escapeHtml(item.variant)}</td>
+            <td style="padding:10px;border-bottom:1px solid #eee;text-align:center">${item.quantity}</td>
+            <td style="padding:10px;border-bottom:1px solid #eee;text-align:right">${escapeHtml(item.line_total)}</td>
+          </tr>`,
+      )
+      .join('');
+    const orderItemsTableHtml = `
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr>
+            <th style="padding:10px;border-bottom:2px solid #ddd;text-align:left">Sản phẩm</th>
+            <th style="padding:10px;border-bottom:2px solid #ddd;text-align:left">Phiên bản</th>
+            <th style="padding:10px;border-bottom:2px solid #ddd;text-align:center">Số lượng</th>
+            <th style="padding:10px;border-bottom:2px solid #ddd;text-align:right">Thành tiền</th>
+          </tr>
+        </thead>
+        <tbody>${orderItemsHtml}</tbody>
+      </table>`;
+    const itemVariables = Object.fromEntries(
+      orderItemsList.flatMap((item, index) => [
+        [`item_${index + 1}_name`, item.product_name],
+        [`item_${index + 1}_variant`, item.variant],
+        [`item_${index + 1}_quantity`, item.quantity],
+        [`item_${index + 1}_line_total`, item.line_total],
+      ]),
+    );
     const variants = [
       ...new Set(
         order.items
@@ -404,6 +507,7 @@ export class OrdersService {
     const paymentMethods: Record<string, string> = {
       COD: 'Thanh toán khi nhận hàng',
       BANK_TRANSFER: 'Chuyển khoản ngân hàng',
+      STRIPE: 'Thanh toán Stripe',
       VNPAY: 'VNPAY',
       MOMO: 'MoMo',
       INSTALLMENT: 'Trả góp',
@@ -415,11 +519,12 @@ export class OrdersService {
       REFUNDED: 'Đã hoàn tiền',
     };
     const customerName = getAddressValue('name') || profileName || 'Quý khách';
+    const orderCode = `SOC-${String(order.id).padStart(4, '0')}`;
+    const orderDate = order.createdAt.toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+    });
     const fulfillmentMode = getAddressValue('fulfillmentMode');
-    const address = [
-      getAddressValue('address'),
-      getAddressValue('city'),
-    ]
+    const address = [getAddressValue('address'), getAddressValue('city')]
       .filter(Boolean)
       .join(', ');
 
@@ -437,26 +542,56 @@ export class OrdersService {
           template_params: {
             email,
             order_id: order.id,
+            orderCode,
             customer_name: customerName,
+            customerName,
             name: customerName,
-            order_date: order.createdAt.toLocaleString('vi-VN', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-            }),
+            order_date: orderDate,
+            orderDate,
+            year: order.createdAt.getFullYear(),
             order_items: orderItems,
             items: orderItems,
-            product_name: order.items.map((item) => item.productName).join(', '),
+            order_items_text: orderItems,
+            order_items_list: orderItemsList,
+            order_items_array: orderItemsList,
+            order_items_html: orderItemsTableHtml,
+            order_items_table: orderItemsTableHtml,
+            orderItemsList,
+            orderItemsHtml,
+            item_count: order.items.length,
+            item_quantity: order.items.reduce(
+              (sum, item) => sum + item.quantity,
+              0,
+            ),
+            product_name: order.items
+              .map((item) => item.productName)
+              .join(', '),
+            productName: order.items[0]?.productName ?? '',
+            productVariant: orderItemsList[0]?.productVariant ?? '',
             variant: variants,
             category: variants,
-            quantity: order.items.reduce((sum, item) => sum + item.quantity, 0),
+            quantity: order.items[0]?.quantity ?? 0,
+            itemTotal: orderItemsList[0]?.itemTotal ?? currency(order.total),
+            ...itemVariables,
             subtotal: currency(order.subtotal),
             shipping_fee: currency(order.shippingFee),
+            shippingFee: currency(order.shippingFee),
             discount: currency(order.discount),
             total: currency(order.total),
-            payment_method: paymentMethods[order.paymentMethod] ?? order.paymentMethod,
-            payment_status: paymentStatuses[order.paymentStatus] ?? order.paymentStatus,
+            totalAmount: currency(order.total),
+            payment_method:
+              paymentMethods[order.paymentMethod] ?? order.paymentMethod,
+            paymentMethod:
+              paymentMethods[order.paymentMethod] ?? order.paymentMethod,
+            payment_status:
+              paymentStatuses[order.paymentStatus] ?? order.paymentStatus,
+            paymentStatus:
+              paymentStatuses[order.paymentStatus] ?? order.paymentStatus,
             phone: getAddressValue('phone'),
+            customerPhone: getAddressValue('phone'),
             address,
             shipping_address: address,
+            shippingAddress: address,
             fulfillment_mode:
               fulfillmentMode === 'STORE_PICKUP'
                 ? 'Nhận tại cửa hàng'

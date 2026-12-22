@@ -29,6 +29,7 @@ import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { formatVND } from '@/utils/format';
 import { productService, ProductReview } from '@/services/product.service';
+import { toast } from '@/store/useToastStore';
 import type { MockProduct, ProductVariant } from '@/types/product';
 import {
   areSameProductVariants,
@@ -109,13 +110,13 @@ export default function ProductDetailContent({ product, allProducts }: ProductDe
     });
   };
 
-  const handleBuyNow = () => {
+  const handleBuyNow = async () => {
     if (isOutOfStock) return;
     const variantIndex = product.variants.findIndex((variant) =>
       areSameProductVariants(variant, selectedVariant),
     );
     const targetVariantId = selectedVariant.id ?? (product.id * 10 + Math.max(variantIndex, 0));
-    addToCart({
+    const synced = await addToCart({
       variantId: targetVariantId,
       productId: product.id,
       productName: product.name,
@@ -126,6 +127,10 @@ export default function ProductDetailContent({ product, allProducts }: ProductDe
       quantity,
       stock: selectedVariant.stock,
     });
+    if (!synced) {
+      toast.error('Không thể đồng bộ giỏ hàng với máy chủ. Vui lòng thử lại trước khi thanh toán.');
+      return;
+    }
     router.push(`/checkout?items=${targetVariantId}`);
   };
 

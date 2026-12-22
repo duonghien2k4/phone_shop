@@ -280,7 +280,7 @@ stripe login
 Chạy backend trước, sau đó mở terminal khác:
 
 ```powershell
-stripe listen --events checkout.session.completed,checkout.session.expired --forward-to http://localhost:3001/api/payments/stripe/webhook
+stripe listen --events checkout.session.completed,checkout.session.expired --forward-to https://phone-shop-f84i.onrender.com/api/payments/stripe/webhook
 ```
 
 CLI sẽ in ra:

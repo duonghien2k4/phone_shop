@@ -48,6 +48,8 @@ import { APP_CONFIG } from '@/constants/config';
 import { MockProduct } from '@/types/product';
 import { Order, OrderStatus } from '@/types/order';
 import { useRequireClerkAuth } from '@/hooks/useRequireClerkAuth';
+import { ordersService } from '@/services/orders.service';
+import type { CustomerOrderPayload } from '@/services/orders.service';
 
 // Demo Mock Orders Dataset
 const SAMPLE_ORDERS: Order[] = [
@@ -218,6 +220,14 @@ function OrderTimeline({ status }: OrderTimelineProps) {
 /* ============================================================================
  * Main Content Component
  * ============================================================================ */
+function normalizeOrderCode(value: string): string {
+  const trimmed = value.trim().toUpperCase();
+  if (/^\d+$/.test(trimmed)) {
+    return `SOC-${trimmed.padStart(4, '0')}`;
+  }
+  return trimmed;
+}
+
 function OrderTrackContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -236,41 +246,98 @@ function OrderTrackContent() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [selectedProductModal, setSelectedProductModal] = useState<MockProduct | null>(null);
 
-  // Load orders from localStorage + sample dataset
+  // Load real orders from the API and refresh them so admin status changes appear to the customer.
   useEffect(() => {
-    let combined: Order[] = [...SAMPLE_ORDERS];
-    let userPlaced: Order[] = [];
-    try {
-      const localOrders = localStorage.getItem(APP_CONFIG.STORAGE.ORDERS_KEY);
-      if (localOrders) {
-        const parsed = JSON.parse(localOrders) as Order[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          userPlaced = parsed;
-          combined = [...parsed, ...SAMPLE_ORDERS];
-        }
-      }
-    } catch (e) {
-      console.error('Failed to read local orders:', e);
-    }
-    setOrdersList(combined);
-    setMyLocalOrders(userPlaced);
+    let cancelled = false;
 
-    // Initial search if query in URL
-    if (codeFromUrl) {
-      const query = codeFromUrl.trim().toLowerCase();
-      const matched = combined.filter(o => o.id.toLowerCase() === query);
-      setSearched(true);
-      if (matched.length > 0) {
-        setSelectedOrder(matched[0]);
+    const loadOrders = async () => {
+      let realOrders: Order[] = [];
+      try {
+        const response = await ordersService.findMyOrders();
+        realOrders = (Array.isArray(response) ? response : []).map((order: CustomerOrderPayload) => {
+          const shippingAddress = order.shippingAddress || {};
+          const paymentMethod =
+            order.paymentMethod === 'COD'
+              ? 'COD (Thanh toán khi nhận hàng)'
+              : order.paymentMethod === 'STRIPE'
+                ? 'Stripe'
+                : 'BANK_TRANSFER (Chuyển khoản ngân hàng)';
+
+          return {
+            id: `SOC-${String(order.id).padStart(4, '0')}`,
+            createdAt: order.createdAt,
+            status: order.status,
+            customerName: shippingAddress.name || 'Khách hàng',
+            phone: shippingAddress.phone || '',
+            address: shippingAddress.address
+              ? `${shippingAddress.address}${shippingAddress.city ? `, ${shippingAddress.city}` : ''}`
+              : '',
+            fulfillmentMode: shippingAddress.fulfillmentMode,
+            storeAddress: shippingAddress.storeAddress,
+            appointmentTime: shippingAddress.appointmentTime,
+            paymentMethod,
+            paymentStatus: order.paymentStatus === 'PAID' ? 'PAID' : 'PENDING',
+            shippingFee: Number(order.shippingFee || 0),
+            discount: Number(order.discount || 0),
+            voucherCode: order.voucherCode || null,
+            note: order.note || '',
+            items: (order.items || []).map((item) => ({
+              id: item.productId || item.id,
+              name: item.productName,
+              image: item.imageUrl || APP_CONFIG.DEFAULT_PRODUCT_IMAGE,
+              variant: `${item.color || ''} - ${item.storage || ''}`.trim(),
+              quantity: item.quantity,
+              price: Number(item.unitPrice),
+            })),
+          };
+        });
+      } catch (error) {
+        console.error('Failed to load real orders:', error);
       }
-    } else if (phoneFromUrl) {
-      const query = phoneFromUrl.trim().toLowerCase();
-      const matched = combined.filter(o => o.phone.toLowerCase() === query);
-      setSearched(true);
-      if (matched.length > 0) {
-        setSelectedOrder(matched[0]);
+
+      if (cancelled) return;
+
+      let userPlaced: Order[] = [];
+      try {
+        const localOrders = localStorage.getItem(APP_CONFIG.STORAGE.ORDERS_KEY);
+        if (localOrders) {
+          const parsed = JSON.parse(localOrders) as Order[];
+          if (Array.isArray(parsed)) userPlaced = parsed;
+        }
+      } catch (error) {
+        console.error('Failed to read local orders:', error);
       }
-    }
+
+      const realIds = new Set(realOrders.map((order) => order.id));
+      const uniqueLocalOrders = userPlaced.filter((order) => !realIds.has(order.id));
+      const combined = [...realOrders, ...uniqueLocalOrders, ...SAMPLE_ORDERS];
+      setOrdersList(combined);
+      setMyLocalOrders([...realOrders, ...uniqueLocalOrders]);
+      setSelectedOrder((current) =>
+        current
+          ? combined.find((order) => order.id === current.id) || current
+          : null,
+      );
+
+      if (codeFromUrl) {
+        const query = normalizeOrderCode(codeFromUrl).toLowerCase();
+        const matched = combined.find((order) => order.id.toLowerCase() === query);
+        setSearched(true);
+        setSelectedOrder(matched || null);
+      } else if (phoneFromUrl) {
+        const query = phoneFromUrl.trim().toLowerCase();
+        const matched = combined.find((order) => order.phone.toLowerCase() === query);
+        setSearched(true);
+        setSelectedOrder(matched || null);
+      }
+    };
+
+    void loadOrders();
+    const intervalId = window.setInterval(() => void loadOrders(), 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
   }, [codeFromUrl, phoneFromUrl]);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -291,7 +358,8 @@ function OrderTrackContent() {
       }
 
       setSearched(true);
-      const matched = ordersList.find(o => o.id.toLowerCase() === q);
+      const normalizedQuery = normalizeOrderCode(q).toLowerCase();
+      const matched = ordersList.find(o => o.id.toLowerCase() === normalizedQuery);
 
       if (!matched) {
         setSelectedOrder(null);

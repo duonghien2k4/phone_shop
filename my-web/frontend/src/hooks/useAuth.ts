@@ -73,7 +73,7 @@ export function useAuth() {
             window.localStorage.setItem('phoneshop-access-token', data.accessToken);
           }
         }
-        toast.success(`Chao mung tro lai, ${data.user.fullName || data.user.email}!`);
+        toast.success(`Chào mừng trở lại, ${data.user.fullName || data.user.email}!`);
 
         // Redirect based on role
         if (options?.redirect !== false) {
@@ -85,7 +85,7 @@ export function useAuth() {
         }
         return data.user;
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Dang nhap that bai. Vui long kiem tra lai thong tin.';
+        const message = err instanceof Error ? err.message : 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.';
         toast.error(message);
         throw err;
       }
@@ -105,7 +105,7 @@ export function useAuth() {
       }
       clearStore();
       clearCart();
-      toast.info('Ban da dang xuat thanh cong.');
+      toast.info('Bạn đã đăng xuất thành công.');
       router.push('/shop');
     }
   }, [clearStore, clearCart, router]);
@@ -115,10 +115,10 @@ export function useAuth() {
     async (data: RegisterDto) => {
       try {
         await authService.register(data);
-        toast.success('Dang ky tai khoan thanh cong! Tien hanh dang nhap.');
+        toast.success('Đăng ký tài khoản thành công! Tiến hành đăng nhập.');
         router.push('/login');
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Dang ky that bai. Vui long kiem tra lai thong tin.';
+        const message = err instanceof Error ? err.message : 'Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.';
         toast.error(message);
         throw err;
       }

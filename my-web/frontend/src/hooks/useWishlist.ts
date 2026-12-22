@@ -43,7 +43,7 @@ export function useWishlist() {
       if (!isLoaded) return false;
 
       if (!isSignedIn) {
-        toast.info('Vui long dang nhap de luu san pham vao danh sach yeu thich');
+        toast.info('Vui lòng đăng nhập để lưu sản phẩm vào danh sách yêu thích');
         if (openSignIn) {
           openSignIn();
         } else {
@@ -54,12 +54,12 @@ export function useWishlist() {
 
       // Optimistic update
       const willBeInWishlist = toggleLocal(productId);
-      const displayName = productName || 'san pham';
+      const displayName = productName || 'sản phẩm';
 
       if (willBeInWishlist) {
-        toast.success(`Da them ${displayName} vao yeu thich`);
+        toast.success(`Đã thêm ${displayName} vào yêu thích`);
       } else {
-        toast.info(`Da bo ${displayName} khoi yeu thich`);
+        toast.info(`Đã bỏ ${displayName} khỏi yêu thích`);
       }
 
       try {
@@ -69,7 +69,7 @@ export function useWishlist() {
         return res.inWishlist;
       } catch (error: unknown) {
         toggleLocal(productId);
-        const msg = error instanceof Error ? error.message : 'Khong the cap nhat danh sach yeu thich';
+        const msg = error instanceof Error ? error.message : 'Không thể cập nhật danh sách yêu thích';
         toast.error(msg);
         return !willBeInWishlist;
       }

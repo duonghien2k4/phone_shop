@@ -108,7 +108,7 @@ export async function apiClient<T>(
     };
     const message = Array.isArray(errorData.message)
       ? errorData.message[0]
-      : (errorData.message ?? 'Co loi xay ra');
+      : (errorData.message ?? 'Có lỗi xảy ra');
     throw new ApiError(response.status, message, errorData);
   }
 

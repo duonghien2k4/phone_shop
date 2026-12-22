@@ -86,7 +86,7 @@ function CheckoutForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [generatedOrderCode] = useState(() => Math.floor(10000 + Math.random() * 90000).toString());
+  const [generatedOrderCode, setGeneratedOrderCode] = useState(() => Math.floor(10000 + Math.random() * 90000).toString());
 
   const shippingFee =
     fulfillmentMode === 'STORE_PICKUP' || itemsSubtotal >= 15000000 || itemsSubtotal === 0 ? 0 : 30000;
@@ -193,6 +193,7 @@ function CheckoutForm() {
           appointmentTime: fulfillmentMode === 'STORE_PICKUP' ? appointmentTime : undefined,
         },
       }, accessToken);
+      setGeneratedOrderCode(String(createdOrder.id).padStart(4, '0'));
       if (paymentMethod === 'STRIPE') {
         const checkout = await ordersService.createStripeCheckout(createdOrder.id, accessToken);
         if (!checkout.checkoutUrl) throw new Error('Stripe không trả về đường dẫn thanh toán');
@@ -235,13 +236,13 @@ function CheckoutForm() {
       return;
     }
 
-    if (fulfillmentMode === 'HOME_DELIVERY' && (!address || !city)) {
-      toast.error(LABELS.CHECKOUT.ERROR_MISSING_ADDRESS);
+    if (!/^[0-9]{10}$/.test(phone)) {
+      toast.error(LABELS.CHECKOUT.ERROR_INVALID_PHONE);
       return;
     }
 
-     if (!/^[0-9]{10}$/.test(phone)) {
-      toast.error(LABELS.CHECKOUT.ERROR_INVALID_PHONE);
+    if (fulfillmentMode === 'HOME_DELIVERY' && (!address || !city)) {
+      toast.error(LABELS.CHECKOUT.ERROR_MISSING_ADDRESS);
       return;
     }
 
@@ -603,7 +604,7 @@ function CheckoutForm() {
                 />
                 <div className="payment-method-info">
                   <span className="payment-method-name">Thanh toán bằng thẻ qua Stripe</span>
-                  <span className="payment-method-desc">Chuyển tới Stripe Checkout để thanh toán bằng thẻ test.</span>
+                  <span className="payment-method-desc">Chuyển tới Stripe Checkout để thanh toán</span>
                 </div>
               </div>
             </>

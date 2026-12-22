@@ -101,27 +101,29 @@ export function useCart() {
   const syncWithBackend = useCallback(async (action: () => Promise<void>) => {
     try {
       await action();
+      return true;
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
       if (!isClockSkewError(msg)) {
         console.warn('Backend sync warning:', msg);
       }
+      return false;
     }
   }, []);
 
   const addToCart = useCallback(
     async (item: CartItem) => {
       addItemToStore(item);
-      toast.success(`Da them ${item.productName} vao gio hang`);
+      toast.success(`Đã thêm ${item.productName} vào giỏ hàng`);
 
-      if (isSignedIn) {
-        await syncWithBackend(async () => {
-          await cartService.addItem({
-            variantId: item.variantId,
-            quantity: item.quantity,
-          });
+      if (!isSignedIn) return true;
+
+      return syncWithBackend(async () => {
+        await cartService.addItem({
+          variantId: item.variantId,
+          quantity: item.quantity,
         });
-      }
+      });
     },
     [addItemToStore, isSignedIn, syncWithBackend],
   );
@@ -132,7 +134,7 @@ export function useCart() {
       removeItemFromStore(variantId);
 
       if (item) {
-        toast.info(`Da xoa ${item.productName} khoi gio hang`);
+        toast.info(`Đã xóa ${item.productName} khỏi giỏ hàng`);
       }
 
       if (isSignedIn) {

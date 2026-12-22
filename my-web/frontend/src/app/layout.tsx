@@ -23,10 +23,10 @@ import AuthInitializer from '@/components/auth/AuthInitializer';
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
-  title: 'Soc Mobile - Dien thoai di dong cao cap, gia tot nhat',
+  title: 'Sóc Mobile - Điện thoại di động cao cấp, giá tốt nhất',
   description:
-    'He thong ban le dien thoai di dong chinh hang Apple, Samsung, Xiaomi voi chinh sach bao hanh 12 thang, giao hang hoa toc va dich vu ho tro AI chuyen nghiep.',
-  keywords: ['dien thoai', 'iphone', 'samsung', 'xiaomi', 'smartphone', 'mua dien thoai'],
+    'Hệ thống bán lẻ điện thoại di động chính hãng Apple, Samsung, Xiaomi với chính sách bảo hành 12 tháng, giao hàng hỏa tốc và dịch vụ hỗ trợ AI chuyên nghiệp.',
+  keywords: ['điện thoại', 'iPhone', 'Samsung', 'Xiaomi', 'smartphone', 'mua điện thoại'],
 };
 
 export default function RootLayout({

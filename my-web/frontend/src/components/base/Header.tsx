@@ -28,6 +28,7 @@ import { LABELS } from '@/constants/labels';
 import { APP_CONFIG } from '@/constants/config';
 import { CITY_COORDINATES, getNearestCity } from '@/utils/locationUtils';
 import { toast } from '@/store/useToastStore';
+import { useAuthStore } from '@/store/useAuthStore';
 
 const POPULAR_SEARCHES = [
   'iPhone 17 Pro Max',
@@ -65,6 +66,9 @@ export default function Header() {
   const router = useRouter();
   const { totalItems } = useCart();
   const { isLoaded: isClerkLoaded, isSignedIn } = useClerkAuth();
+  const { user: internalUser, isInitialized: isInternalLoaded } = useAuthStore();
+  const isAuthenticated = Boolean(isSignedIn || internalUser);
+  const isAuthLoaded = isClerkLoaded && isInternalLoaded;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHistory, setSearchHistory] = useState<string[]>(loadSearchHistory);
@@ -241,7 +245,7 @@ export default function Header() {
               type="button"
               className="header-location-btn"
               onClick={() => setShowLocationDropdown(!showLocationDropdown)}
-              title={`Cua hang gan nhat: ${nearestStore}`}
+              title={`Cửa hàng gần nhất: ${nearestStore}`}
             >
               <MapPin size={14} className="loc-icon" />
               <div className="loc-text">
@@ -414,15 +418,17 @@ export default function Header() {
           <Link href={APP_CONFIG.ROUTES.CART} className="header-cart-btn">
             <div className="cart-icon-wrapper">
               <ShoppingBag size={18} />
-              {totalItems > 0 && <span className="cart-badge">{totalItems}</span>}
+              {isAuthLoaded && isAuthenticated && totalItems > 0 && (
+                <span className="cart-badge">{totalItems}</span>
+              )}
             </div>
             <span className="cart-btn-text">{LABELS.COMMON.CART}</span>
           </Link>
 
           {/* User Account / Login */}
           <div className="header-user-account">
-            {isClerkLoaded ? (
-              isSignedIn ? (
+            {isAuthLoaded ? (
+              isAuthenticated ? (
                 <UserButton
                   appearance={{
                     elements: {
