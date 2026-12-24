@@ -25,6 +25,7 @@ import {
   Check,
   ArrowRight,
 } from 'lucide-react';
+import { toast } from '@/store/useToastStore';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -108,6 +109,21 @@ export const FinancePartnersTab: React.FC = () => {
 };
 
 // 2. Hồ sơ trả góp
+const EMPTY_MANUAL_INSTALLMENT_FORM = {
+  financePartnerId: '',
+  productName: '',
+  productPrice: '',
+  prepaidPercent: '20',
+  downPayment: '',
+  financedAmount: '',
+  termMonths: '12',
+  monthlyPayment: '',
+  fullName: '',
+  citizenId: '',
+  phoneNumber: '',
+  email: '',
+};
+
 export const InstallmentAppsTab: React.FC = () => {
   const [apps, setApps] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -115,6 +131,10 @@ export const InstallmentAppsTab: React.FC = () => {
   const [partnerFilter, setPartnerFilter] = useState('ALL');
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [financePartners, setFinancePartners] = useState<any[]>([]);
+  const [manualForm, setManualForm] = useState(EMPTY_MANUAL_INSTALLMENT_FORM);
 
   // Detail Modal State
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
@@ -159,6 +179,52 @@ export const InstallmentAppsTab: React.FC = () => {
       console.error('Lỗi tải danh sách hồ sơ trả góp:', err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const openManualCreate = async () => {
+    setIsCreateOpen(true);
+    try {
+      setFinancePartners(await adminService.getFinancePartners());
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Không thể tải danh sách đối tác tài chính.',
+      );
+    }
+  };
+
+  const handleManualCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setIsCreating(true);
+    try {
+      const created = await adminService.createManualInstallmentApplication({
+        financePartnerId: manualForm.financePartnerId,
+        productName: manualForm.productName.trim(),
+        productPrice: Number(manualForm.productPrice),
+        prepaidPercent: Number(manualForm.prepaidPercent),
+        downPayment: Number(manualForm.downPayment),
+        financedAmount: Number(manualForm.financedAmount),
+        termMonths: Number(manualForm.termMonths),
+        monthlyPayment: Number(manualForm.monthlyPayment),
+        fullName: manualForm.fullName.trim(),
+        citizenId: manualForm.citizenId.trim(),
+        phoneNumber: manualForm.phoneNumber.trim(),
+        email: manualForm.email.trim() || undefined,
+      });
+      setIsCreateOpen(false);
+      setManualForm(EMPTY_MANUAL_INSTALLMENT_FORM);
+      toast.success(`Đã tạo hồ sơ ${created.applicationCode}`);
+      void loadApps();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Không thể tạo hồ sơ trả góp.',
+      );
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -365,6 +431,13 @@ export const InstallmentAppsTab: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => void openManualCreate()}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5 shadow-sm"
+          >
+            <Plus size={15} /> Tạo hồ sơ tại cửa hàng
+          </Button>
           <Link
             href="/tra-gop/tra-cuu"
             target="_blank"
@@ -822,7 +895,11 @@ export const InstallmentAppsTab: React.FC = () => {
                         />
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-900">{h.action}</span>
+                            <span className="text-xs font-bold text-slate-900">
+                              {h.action === 'STAFF_CREATE'
+                                ? 'Nhân viên tạo hồ sơ tại cửa hàng'
+                                : h.action}
+                            </span>
                             <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
                               {h.actorType}
                             </span>
@@ -1242,14 +1319,210 @@ export const InstallmentAppsTab: React.FC = () => {
           </div>
         </div>
       )}
+
+      <Dialog
+        open={isCreateOpen}
+        onOpenChange={(open) => {
+          if (!isCreating) setIsCreateOpen(open);
+        }}
+        className="sm:max-w-2xl"
+      >
+        <form onSubmit={handleManualCreate} className="space-y-4 text-xs">
+          <DialogHeader>
+            <DialogTitle>Tạo hồ sơ trả góp tại cửa hàng</DialogTitle>
+            <DialogDescription>
+              Nhập thông tin theo hồ sơ giấy. Hồ sơ sẽ được tạo ở trạng thái chờ tiếp nhận.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Đối tác tài chính *</span>
+              <select
+                required
+                value={manualForm.financePartnerId}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, financePartnerId: event.target.value })
+                }
+                className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs"
+              >
+                <option value="">Chọn đối tác</option>
+                {financePartners.map((partner) => (
+                  <option key={partner.id} value={partner.id}>
+                    {partner.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Sản phẩm *</span>
+              <Input
+                required
+                value={manualForm.productName}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, productName: event.target.value })
+                }
+                placeholder="Tên sản phẩm / cấu hình"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Họ tên khách hàng *</span>
+              <Input
+                required
+                value={manualForm.fullName}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, fullName: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">CCCD *</span>
+              <Input
+                required
+                value={manualForm.citizenId}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, citizenId: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Số điện thoại *</span>
+              <Input
+                required
+                type="tel"
+                value={manualForm.phoneNumber}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, phoneNumber: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Email (không bắt buộc)</span>
+              <Input
+                type="email"
+                value={manualForm.email}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, email: event.target.value })
+                }
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Giá sản phẩm *</span>
+              <Input
+                required
+                min="1"
+                type="number"
+                value={manualForm.productPrice}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, productPrice: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Trả trước (%) *</span>
+              <Input
+                required
+                min="0"
+                max="100"
+                type="number"
+                value={manualForm.prepaidPercent}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, prepaidPercent: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Số tiền trả trước *</span>
+              <Input
+                required
+                min="0"
+                type="number"
+                value={manualForm.downPayment}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, downPayment: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Số tiền vay *</span>
+              <Input
+                required
+                min="0"
+                type="number"
+                value={manualForm.financedAmount}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, financedAmount: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Kỳ hạn (tháng) *</span>
+              <Input
+                required
+                min="1"
+                type="number"
+                value={manualForm.termMonths}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, termMonths: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Góp mỗi tháng *</span>
+              <Input
+                required
+                min="0"
+                type="number"
+                value={manualForm.monthlyPayment}
+                onChange={(event) =>
+                  setManualForm({ ...manualForm, monthlyPayment: event.target.value })
+                }
+              />
+            </label>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isCreating}
+              onClick={() => setIsCreateOpen(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              disabled={isCreating || financePartners.length === 0}
+              className="bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {isCreating ? 'Đang tạo...' : 'Tạo hồ sơ'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
     </div>
   );
 };
 
 // 3. Thu cũ đổi mới
+const EMPTY_TRADE_IN_FORM = {
+  customerName: '',
+  phone: '',
+  oldDevice: '',
+  desiredDevice: '',
+  estimatedPrice: '',
+  bonusSubsidy: '0',
+};
+
 export const TradeInTab: React.FC = () => {
   const [requests, setRequests] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [createForm, setCreateForm] = useState(EMPTY_TRADE_IN_FORM);
 
   const loadRequests = async () => {
     setIsLoading(true);
@@ -1276,6 +1549,31 @@ export const TradeInTab: React.FC = () => {
     }
   };
 
+  const handleCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setIsCreating(true);
+    try {
+      const created = await adminService.createTradeInRequest({
+        customerName: createForm.customerName.trim(),
+        phone: createForm.phone.trim(),
+        oldDevice: createForm.oldDevice.trim(),
+        desiredDevice: createForm.desiredDevice.trim(),
+        estimatedPrice: Number(createForm.estimatedPrice),
+        bonusSubsidy: Number(createForm.bonusSubsidy),
+      });
+      setIsCreateOpen(false);
+      setCreateForm(EMPTY_TRADE_IN_FORM);
+      toast.success(`Đã tạo yêu cầu ${created.id}`);
+      void loadRequests();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Không thể tạo yêu cầu thu cũ.',
+      );
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-2 border-b border-slate-200">
@@ -1285,6 +1583,13 @@ export const TradeInTab: React.FC = () => {
             Thẩm định máy cũ, áp dụng trợ giá lên đời cho khách hàng nâng cấp smartphone.
           </p>
         </div>
+        <Button
+          size="sm"
+          onClick={() => setIsCreateOpen(true)}
+          className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5 shadow-sm"
+        >
+          <Plus size={15} /> Tạo yêu cầu
+        </Button>
       </div>
 
       <Card className="border-slate-200 shadow-xs overflow-hidden">
@@ -1361,6 +1666,119 @@ export const TradeInTab: React.FC = () => {
           </table>
         </div>
       </Card>
+
+      <Dialog
+        open={isCreateOpen}
+        onOpenChange={(open) => {
+          if (!isCreating) setIsCreateOpen(open);
+        }}
+        className="sm:max-w-xl"
+      >
+        <form onSubmit={handleCreate} className="space-y-4 text-xs">
+          <DialogHeader>
+            <DialogTitle>Tạo yêu cầu thu cũ tại cửa hàng</DialogTitle>
+            <DialogDescription>
+              Nhập thông tin khách và thiết bị cũ; yêu cầu mới sẽ chờ nhân viên kiểm máy.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Tên khách hàng *</span>
+              <Input
+                required
+                value={createForm.customerName}
+                onChange={(event) =>
+                  setCreateForm({ ...createForm, customerName: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Số điện thoại *</span>
+              <Input
+                required
+                type="tel"
+                value={createForm.phone}
+                onChange={(event) =>
+                  setCreateForm({ ...createForm, phone: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Thiết bị cũ / tình trạng *</span>
+              <Input
+                required
+                value={createForm.oldDevice}
+                onChange={(event) =>
+                  setCreateForm({ ...createForm, oldDevice: event.target.value })
+                }
+                placeholder="iPhone 13 Pro 128GB, pin 82%, xước nhẹ"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Máy khách muốn đổi *</span>
+              <Input
+                required
+                value={createForm.desiredDevice}
+                onChange={(event) =>
+                  setCreateForm({ ...createForm, desiredDevice: event.target.value })
+                }
+                placeholder="iPhone 17 Pro Max 256GB"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Định giá thu vào *</span>
+              <Input
+                required
+                min="0"
+                type="number"
+                value={createForm.estimatedPrice}
+                onChange={(event) =>
+                  setCreateForm({ ...createForm, estimatedPrice: event.target.value })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block font-bold text-slate-700">Trợ giá shop</span>
+              <Input
+                min="0"
+                type="number"
+                value={createForm.bonusSubsidy}
+                onChange={(event) =>
+                  setCreateForm({ ...createForm, bonusSubsidy: event.target.value })
+                }
+              />
+            </label>
+          </div>
+
+          <p className="rounded-lg bg-blue-50 px-3 py-2 font-semibold text-blue-800">
+            Tổng trừ dự kiến:{' '}
+            {(
+              Number(createForm.estimatedPrice || 0) +
+              Number(createForm.bonusSubsidy || 0)
+            ).toLocaleString('vi-VN')}
+            đ
+          </p>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isCreating}
+              onClick={() => setIsCreateOpen(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              disabled={isCreating}
+              className="bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {isCreating ? 'Đang tạo...' : 'Tạo yêu cầu'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
     </div>
   );
 };

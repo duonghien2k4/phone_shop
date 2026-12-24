@@ -14,9 +14,11 @@ export declare class CreateOrderDto {
     items?: OrderItemDto[];
     shippingFee?: number;
     discount?: number;
+    paymentAmount?: number;
     voucherCode?: string | null;
     note?: string;
     paymentMethod?: PaymentMethod;
     paymentStatus?: PaymentStatus;
+    simulateQrPayment?: boolean;
     shippingAddress: Record<string, any>;
 }

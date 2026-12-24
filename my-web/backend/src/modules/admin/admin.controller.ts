@@ -17,9 +17,13 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { GetUser } from '../../common/decorators/get-user.decorator';
+import type { UserPayload } from '../../common/decorators/get-user.decorator';
 import { AdminService } from './admin.service';
 import { CloudinaryUploadService } from './cloudinary-upload.service';
 import type { UploadedImageFile } from './cloudinary-upload.service';
+import { OrdersService } from '../orders/orders.service';
+import { CreateStoreOrderDto } from '../orders/dto/create-store-order.dto';
 
 @UseGuards(ClerkAuthGuard, RolesGuard)
 @Roles('ADMIN')
@@ -28,6 +32,7 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly cloudinaryUploadService: CloudinaryUploadService,
+    private readonly ordersService: OrdersService,
   ) {}
 
   // A. TỔNG QUAN - Dashboard
@@ -44,7 +49,10 @@ export class AdminController {
       limits: { fileSize: 10 * 1024 * 1024 },
       fileFilter: (_request, file, callback) => {
         if (!file.mimetype.startsWith('image/')) {
-          callback(new BadRequestException('Chỉ chấp nhận tệp hình ảnh'), false);
+          callback(
+            new BadRequestException('Chỉ chấp nhận tệp hình ảnh'),
+            false,
+          );
           return;
         }
         callback(null, true);
@@ -64,7 +72,10 @@ export class AdminController {
       limits: { fileSize: 10 * 1024 * 1024 },
       fileFilter: (_request, file, callback) => {
         if (!file.mimetype.startsWith('image/')) {
-          callback(new BadRequestException('Chỉ chấp nhận tệp hình ảnh'), false);
+          callback(
+            new BadRequestException('Chỉ chấp nhận tệp hình ảnh'),
+            false,
+          );
           return;
         }
         callback(null, true);
@@ -79,7 +90,6 @@ export class AdminController {
   }
 
   @Get('products')
-  @Roles('ADMIN', 'STAFF')
   getProducts(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
@@ -87,7 +97,13 @@ export class AdminController {
     @Query('categoryId') categoryId?: string,
     @Query('brandId') brandId?: string,
   ) {
-    return this.adminService.getProducts(+page, +limit, search, categoryId ? +categoryId : undefined, brandId ? +brandId : undefined);
+    return this.adminService.getProducts(
+      +page,
+      +limit,
+      search,
+      categoryId ? +categoryId : undefined,
+      brandId ? +brandId : undefined,
+    );
   }
 
   @Post('products')
@@ -107,7 +123,10 @@ export class AdminController {
 
   // Variants
   @Post('products/:id/variants')
-  createVariant(@Param('id', ParseIntPipe) productId: number, @Body() data: any) {
+  createVariant(
+    @Param('id', ParseIntPipe) productId: number,
+    @Body() data: any,
+  ) {
     return this.adminService.createVariant(productId, data);
   }
 
@@ -123,7 +142,6 @@ export class AdminController {
 
   // 2. Thương hiệu & Danh mục
   @Get('brands')
-  @Roles('ADMIN', 'STAFF')
   getBrands() {
     return this.adminService.getBrands();
   }
@@ -144,7 +162,6 @@ export class AdminController {
   }
 
   @Get('categories')
-  @Roles('ADMIN', 'STAFF')
   getCategories() {
     return this.adminService.getCategories();
   }
@@ -176,7 +193,10 @@ export class AdminController {
   }
 
   @Patch('inventory/:id')
-  updateInventoryStock(@Param('id', ParseIntPipe) id: number, @Body() data: { stock: number }) {
+  updateInventoryStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: { stock: number },
+  ) {
     return this.adminService.updateInventoryStock(id, data.stock);
   }
 
@@ -201,9 +221,24 @@ export class AdminController {
     return this.adminService.getOrderById(id);
   }
 
+  @Post('orders/store')
+  createStoreOrder(
+    @Body() dto: CreateStoreOrderDto,
+    @GetUser() user: UserPayload,
+  ) {
+    return this.ordersService.createStoreOrder(user.sub, dto);
+  }
+
   @Patch('orders/:id/status')
-  updateOrderStatus(@Param('id', ParseIntPipe) id: number, @Body() data: { status: string; paymentStatus?: string }) {
-    return this.adminService.updateOrderStatus(id, data.status, data.paymentStatus);
+  updateOrderStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: { status: string; paymentStatus?: string },
+  ) {
+    return this.adminService.updateOrderStatus(
+      id,
+      data.status,
+      data.paymentStatus,
+    );
   }
 
   // 5. Thanh toán
@@ -218,14 +253,21 @@ export class AdminController {
   }
 
   @Patch('payments/:id/status')
-  updatePaymentStatus(@Param('id', ParseIntPipe) id: number, @Body() data: { status: string }) {
+  updatePaymentStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: { status: string },
+  ) {
     return this.adminService.updatePaymentStatus(id, data.status);
   }
 
   // C. MARKETING
   // 1. Voucher & Mã giảm giá
   @Get('vouchers')
-  getVouchers(@Query('page') page = '1', @Query('limit') limit = '10', @Query('search') search = '') {
+  getVouchers(
+    @Query('page') page = '1',
+    @Query('limit') limit = '10',
+    @Query('search') search = '',
+  ) {
     return this.adminService.getVouchers(+page, +limit, search);
   }
 
@@ -246,19 +288,27 @@ export class AdminController {
 
   // 2. Đánh giá sản phẩm
   @Get('reviews')
-  @Roles('ADMIN', 'STAFF')
-  getReviews(@Query('page') page = '1', @Query('limit') limit = '10', @Query('rating') rating = '') {
-    return this.adminService.getReviews(+page, +limit, rating ? +rating : undefined);
+  getReviews(
+    @Query('page') page = '1',
+    @Query('limit') limit = '10',
+    @Query('rating') rating = '',
+  ) {
+    return this.adminService.getReviews(
+      +page,
+      +limit,
+      rating ? +rating : undefined,
+    );
   }
 
   @Patch('reviews/:id/visibility')
-  @Roles('ADMIN', 'STAFF')
-  toggleReviewVisibility(@Param('id', ParseIntPipe) id: number, @Body() data: { isVisible: boolean }) {
+  toggleReviewVisibility(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: { isVisible: boolean },
+  ) {
     return this.adminService.toggleReviewVisibility(id, data.isVisible);
   }
 
   @Delete('reviews/:id')
-  @Roles('ADMIN', 'STAFF')
   deleteReview(@Param('id', ParseIntPipe) id: number) {
     return this.adminService.deleteReview(id);
   }
@@ -291,9 +341,32 @@ export class AdminController {
     return this.adminService.getTradeInRequests(status);
   }
 
+  @Post('trade-in/requests')
+  createTradeInRequest(
+    @Body()
+    data: {
+      customerName: string;
+      phone: string;
+      oldDevice: string;
+      desiredDevice: string;
+      estimatedPrice: number;
+      bonusSubsidy?: number;
+    },
+  ) {
+    return this.adminService.createTradeInRequest(data);
+  }
+
   @Patch('trade-in/requests/:id')
-  updateTradeInRequest(@Param('id') id: string, @Body() data: { status: string; estimatedPrice?: number; note?: string }) {
-    return this.adminService.updateTradeInRequest(id, data.status, data.estimatedPrice, data.note);
+  updateTradeInRequest(
+    @Param('id') id: string,
+    @Body() data: { status: string; estimatedPrice?: number; note?: string },
+  ) {
+    return this.adminService.updateTradeInRequest(
+      id,
+      data.status,
+      data.estimatedPrice,
+      data.note,
+    );
   }
 
   // 4. Bảo hành & Đổi trả

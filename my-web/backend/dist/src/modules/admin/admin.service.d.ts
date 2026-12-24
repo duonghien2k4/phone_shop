@@ -1,4 +1,5 @@
 import { PrismaService } from '../../database/prisma.service';
+import { Prisma } from '@prisma/client';
 export declare class AdminService {
     private readonly prisma;
     constructor(prisma: PrismaService);
@@ -27,7 +28,7 @@ export declare class AdminService {
                 profile: {
                     fullName: string | null;
                 } | null;
-            };
+            } | null;
             items: {
                 id: number;
                 createdAt: Date;
@@ -35,11 +36,11 @@ export declare class AdminService {
                 color: string;
                 storage: string;
                 imageUrl: string | null;
-                total: import("@prisma/client-runtime-utils").Decimal;
+                total: Prisma.Decimal;
                 productName: string;
                 quantity: number;
-                unitPrice: import("@prisma/client-runtime-utils").Decimal;
-                unitCostSnapshot: import("@prisma/client-runtime-utils").Decimal | null;
+                unitPrice: Prisma.Decimal;
+                unitCostSnapshot: Prisma.Decimal | null;
                 variantId: number;
                 orderId: number;
             }[];
@@ -48,22 +49,29 @@ export declare class AdminService {
             createdAt: Date;
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
-            discount: import("@prisma/client-runtime-utils").Decimal;
+            discount: Prisma.Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
-            subtotal: import("@prisma/client-runtime-utils").Decimal;
-            shippingFee: import("@prisma/client-runtime-utils").Decimal;
-            total: import("@prisma/client-runtime-utils").Decimal;
+            subtotal: Prisma.Decimal;
+            shippingFee: Prisma.Decimal;
+            total: Prisma.Decimal;
             voucherCode: string | null;
-            shippingAddress: import("@prisma/client/runtime/client").JsonValue;
+            shippingAddress: Prisma.JsonValue;
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         })[];
-        popularItems: (import("@prisma/client").Prisma.PickEnumerable<import("@prisma/client").Prisma.OrderItemGroupByOutputType, ("productId" | "productName")[]> & {
+        popularItems: (Prisma.PickEnumerable<Prisma.OrderItemGroupByOutputType, ("productId" | "productName")[]> & {
             _sum: {
                 quantity: number | null;
-                total: import("@prisma/client-runtime-utils").Decimal | null;
+                total: Prisma.Decimal | null;
             };
         })[];
         monthlyData: {
@@ -71,6 +79,7 @@ export declare class AdminService {
             revenue: number;
             grossProfit: number;
             orders: number;
+            paidOrders: number;
         }[];
         paymentMethodData: {
             revenue: number;
@@ -117,9 +126,9 @@ export declare class AdminService {
                 storage: string;
                 ram: string | null;
                 sku: string;
-                price: import("@prisma/client-runtime-utils").Decimal;
-                purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-                oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+                price: Prisma.Decimal;
+                purchasePrice: Prisma.Decimal | null;
+                oldPrice: Prisma.Decimal | null;
                 imageUrl: string | null;
             })[];
             images: {
@@ -140,9 +149,9 @@ export declare class AdminService {
             updatedAt: Date;
             brandId: number;
             categoryId: number;
-            specs: import("@prisma/client/runtime/client").JsonValue | null;
-            basePrice: import("@prisma/client-runtime-utils").Decimal;
-            salePrice: import("@prisma/client-runtime-utils").Decimal | null;
+            specs: Prisma.JsonValue | null;
+            basePrice: Prisma.Decimal;
+            salePrice: Prisma.Decimal | null;
             discount: number | null;
             image: string | null;
             badge: string | null;
@@ -151,7 +160,7 @@ export declare class AdminService {
             promotionText: string | null;
             installment: boolean;
             fastDelivery: boolean;
-            rating: import("@prisma/client-runtime-utils").Decimal;
+            rating: Prisma.Decimal;
             reviewCount: number;
             isFeatured: boolean;
             tags: string[];
@@ -201,9 +210,9 @@ export declare class AdminService {
             storage: string;
             ram: string | null;
             sku: string;
-            price: import("@prisma/client-runtime-utils").Decimal;
-            purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-            oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+            price: Prisma.Decimal;
+            purchasePrice: Prisma.Decimal | null;
+            oldPrice: Prisma.Decimal | null;
             imageUrl: string | null;
         })[];
         images: {
@@ -224,9 +233,9 @@ export declare class AdminService {
         updatedAt: Date;
         brandId: number;
         categoryId: number;
-        specs: import("@prisma/client/runtime/client").JsonValue | null;
-        basePrice: import("@prisma/client-runtime-utils").Decimal;
-        salePrice: import("@prisma/client-runtime-utils").Decimal | null;
+        specs: Prisma.JsonValue | null;
+        basePrice: Prisma.Decimal;
+        salePrice: Prisma.Decimal | null;
         discount: number | null;
         image: string | null;
         badge: string | null;
@@ -235,7 +244,7 @@ export declare class AdminService {
         promotionText: string | null;
         installment: boolean;
         fastDelivery: boolean;
-        rating: import("@prisma/client-runtime-utils").Decimal;
+        rating: Prisma.Decimal;
         reviewCount: number;
         isFeatured: boolean;
         tags: string[];
@@ -278,9 +287,9 @@ export declare class AdminService {
             storage: string;
             ram: string | null;
             sku: string;
-            price: import("@prisma/client-runtime-utils").Decimal;
-            purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-            oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+            price: Prisma.Decimal;
+            purchasePrice: Prisma.Decimal | null;
+            oldPrice: Prisma.Decimal | null;
             imageUrl: string | null;
         })[];
         images: {
@@ -301,9 +310,9 @@ export declare class AdminService {
         updatedAt: Date;
         brandId: number;
         categoryId: number;
-        specs: import("@prisma/client/runtime/client").JsonValue | null;
-        basePrice: import("@prisma/client-runtime-utils").Decimal;
-        salePrice: import("@prisma/client-runtime-utils").Decimal | null;
+        specs: Prisma.JsonValue | null;
+        basePrice: Prisma.Decimal;
+        salePrice: Prisma.Decimal | null;
         discount: number | null;
         image: string | null;
         badge: string | null;
@@ -312,7 +321,7 @@ export declare class AdminService {
         promotionText: string | null;
         installment: boolean;
         fastDelivery: boolean;
-        rating: import("@prisma/client-runtime-utils").Decimal;
+        rating: Prisma.Decimal;
         reviewCount: number;
         isFeatured: boolean;
         tags: string[];
@@ -327,9 +336,9 @@ export declare class AdminService {
         updatedAt: Date;
         brandId: number;
         categoryId: number;
-        specs: import("@prisma/client/runtime/client").JsonValue | null;
-        basePrice: import("@prisma/client-runtime-utils").Decimal;
-        salePrice: import("@prisma/client-runtime-utils").Decimal | null;
+        specs: Prisma.JsonValue | null;
+        basePrice: Prisma.Decimal;
+        salePrice: Prisma.Decimal | null;
         discount: number | null;
         image: string | null;
         badge: string | null;
@@ -338,7 +347,7 @@ export declare class AdminService {
         promotionText: string | null;
         installment: boolean;
         fastDelivery: boolean;
-        rating: import("@prisma/client-runtime-utils").Decimal;
+        rating: Prisma.Decimal;
         reviewCount: number;
         isFeatured: boolean;
         tags: string[];
@@ -361,9 +370,9 @@ export declare class AdminService {
         storage: string;
         ram: string | null;
         sku: string;
-        price: import("@prisma/client-runtime-utils").Decimal;
-        purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-        oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+        price: Prisma.Decimal;
+        purchasePrice: Prisma.Decimal | null;
+        oldPrice: Prisma.Decimal | null;
         imageUrl: string | null;
     }>;
     updateVariant(id: number, data: any): Promise<{
@@ -375,9 +384,9 @@ export declare class AdminService {
         storage: string;
         ram: string | null;
         sku: string;
-        price: import("@prisma/client-runtime-utils").Decimal;
-        purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-        oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+        price: Prisma.Decimal;
+        purchasePrice: Prisma.Decimal | null;
+        oldPrice: Prisma.Decimal | null;
         imageUrl: string | null;
     }>;
     private parsePurchasePrice;
@@ -390,9 +399,9 @@ export declare class AdminService {
         storage: string;
         ram: string | null;
         sku: string;
-        price: import("@prisma/client-runtime-utils").Decimal;
-        purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-        oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+        price: Prisma.Decimal;
+        purchasePrice: Prisma.Decimal | null;
+        oldPrice: Prisma.Decimal | null;
         imageUrl: string | null;
     }>;
     getBrands(): Promise<({
@@ -506,9 +515,9 @@ export declare class AdminService {
                 storage: string;
                 ram: string | null;
                 sku: string;
-                price: import("@prisma/client-runtime-utils").Decimal;
-                purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-                oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+                price: Prisma.Decimal;
+                purchasePrice: Prisma.Decimal | null;
+                oldPrice: Prisma.Decimal | null;
                 imageUrl: string | null;
             };
         } & {
@@ -538,9 +547,9 @@ export declare class AdminService {
                 updatedAt: Date;
                 brandId: number;
                 categoryId: number;
-                specs: import("@prisma/client/runtime/client").JsonValue | null;
-                basePrice: import("@prisma/client-runtime-utils").Decimal;
-                salePrice: import("@prisma/client-runtime-utils").Decimal | null;
+                specs: Prisma.JsonValue | null;
+                basePrice: Prisma.Decimal;
+                salePrice: Prisma.Decimal | null;
                 discount: number | null;
                 image: string | null;
                 badge: string | null;
@@ -549,7 +558,7 @@ export declare class AdminService {
                 promotionText: string | null;
                 installment: boolean;
                 fastDelivery: boolean;
-                rating: import("@prisma/client-runtime-utils").Decimal;
+                rating: Prisma.Decimal;
                 reviewCount: number;
                 isFeatured: boolean;
                 tags: string[];
@@ -563,9 +572,9 @@ export declare class AdminService {
             storage: string;
             ram: string | null;
             sku: string;
-            price: import("@prisma/client-runtime-utils").Decimal;
-            purchasePrice: import("@prisma/client-runtime-utils").Decimal | null;
-            oldPrice: import("@prisma/client-runtime-utils").Decimal | null;
+            price: Prisma.Decimal;
+            purchasePrice: Prisma.Decimal | null;
+            oldPrice: Prisma.Decimal | null;
             imageUrl: string | null;
         };
     } & {
@@ -582,7 +591,7 @@ export declare class AdminService {
             createdAt: Date;
             quantity: number;
             variantId: number;
-            unitCost: import("@prisma/client-runtime-utils").Decimal;
+            unitCost: Prisma.Decimal;
             receiptId: number;
         }[];
     } & {
@@ -610,7 +619,7 @@ export declare class AdminService {
                     avatarUrl: string | null;
                     dateOfBirth: Date | null;
                 } | null;
-            };
+            } | null;
             items: {
                 id: number;
                 createdAt: Date;
@@ -618,11 +627,11 @@ export declare class AdminService {
                 color: string;
                 storage: string;
                 imageUrl: string | null;
-                total: import("@prisma/client-runtime-utils").Decimal;
+                total: Prisma.Decimal;
                 productName: string;
                 quantity: number;
-                unitPrice: import("@prisma/client-runtime-utils").Decimal;
-                unitCostSnapshot: import("@prisma/client-runtime-utils").Decimal | null;
+                unitPrice: Prisma.Decimal;
+                unitCostSnapshot: Prisma.Decimal | null;
                 variantId: number;
                 orderId: number;
             }[];
@@ -632,9 +641,9 @@ export declare class AdminService {
                 updatedAt: Date;
                 status: import("@prisma/client").$Enums.PaymentStatus;
                 method: import("@prisma/client").$Enums.PaymentMethod;
-                amount: import("@prisma/client-runtime-utils").Decimal;
+                amount: Prisma.Decimal;
                 transactionId: string | null;
-                gatewayData: import("@prisma/client/runtime/client").JsonValue | null;
+                gatewayData: Prisma.JsonValue | null;
                 paidAt: Date | null;
                 orderId: number;
             } | null;
@@ -643,17 +652,24 @@ export declare class AdminService {
             createdAt: Date;
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
-            discount: import("@prisma/client-runtime-utils").Decimal;
+            discount: Prisma.Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
-            subtotal: import("@prisma/client-runtime-utils").Decimal;
-            shippingFee: import("@prisma/client-runtime-utils").Decimal;
-            total: import("@prisma/client-runtime-utils").Decimal;
+            subtotal: Prisma.Decimal;
+            shippingFee: Prisma.Decimal;
+            total: Prisma.Decimal;
             voucherCode: string | null;
-            shippingAddress: import("@prisma/client/runtime/client").JsonValue;
+            shippingAddress: Prisma.JsonValue;
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         })[];
         pagination: {
             page: number;
@@ -678,7 +694,7 @@ export declare class AdminService {
                 avatarUrl: string | null;
                 dateOfBirth: Date | null;
             } | null;
-        };
+        } | null;
         items: {
             id: number;
             createdAt: Date;
@@ -686,11 +702,11 @@ export declare class AdminService {
             color: string;
             storage: string;
             imageUrl: string | null;
-            total: import("@prisma/client-runtime-utils").Decimal;
+            total: Prisma.Decimal;
             productName: string;
             quantity: number;
-            unitPrice: import("@prisma/client-runtime-utils").Decimal;
-            unitCostSnapshot: import("@prisma/client-runtime-utils").Decimal | null;
+            unitPrice: Prisma.Decimal;
+            unitCostSnapshot: Prisma.Decimal | null;
             variantId: number;
             orderId: number;
         }[];
@@ -700,9 +716,9 @@ export declare class AdminService {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.PaymentStatus;
             method: import("@prisma/client").$Enums.PaymentMethod;
-            amount: import("@prisma/client-runtime-utils").Decimal;
+            amount: Prisma.Decimal;
             transactionId: string | null;
-            gatewayData: import("@prisma/client/runtime/client").JsonValue | null;
+            gatewayData: Prisma.JsonValue | null;
             paidAt: Date | null;
             orderId: number;
         } | null;
@@ -711,17 +727,24 @@ export declare class AdminService {
         createdAt: Date;
         updatedAt: Date;
         status: import("@prisma/client").$Enums.OrderStatus;
-        discount: import("@prisma/client-runtime-utils").Decimal;
+        discount: Prisma.Decimal;
+        idempotencyKey: string | null;
+        idempotencyRequestHash: string | null;
+        source: import("@prisma/client").$Enums.OrderSource;
+        customerName: string | null;
+        customerPhone: string | null;
+        customerEmail: string | null;
         inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
-        subtotal: import("@prisma/client-runtime-utils").Decimal;
-        shippingFee: import("@prisma/client-runtime-utils").Decimal;
-        total: import("@prisma/client-runtime-utils").Decimal;
+        subtotal: Prisma.Decimal;
+        shippingFee: Prisma.Decimal;
+        total: Prisma.Decimal;
         voucherCode: string | null;
-        shippingAddress: import("@prisma/client/runtime/client").JsonValue;
+        shippingAddress: Prisma.JsonValue;
         note: string | null;
         paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-        userId: number;
+        userId: number | null;
+        createdById: number | null;
     }>;
     updateOrderStatus(id: number, status: string, paymentStatus?: string): Promise<{
         payment: {
@@ -730,9 +753,9 @@ export declare class AdminService {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.PaymentStatus;
             method: import("@prisma/client").$Enums.PaymentMethod;
-            amount: import("@prisma/client-runtime-utils").Decimal;
+            amount: Prisma.Decimal;
             transactionId: string | null;
-            gatewayData: import("@prisma/client/runtime/client").JsonValue | null;
+            gatewayData: Prisma.JsonValue | null;
             paidAt: Date | null;
             orderId: number;
         } | null;
@@ -741,17 +764,24 @@ export declare class AdminService {
         createdAt: Date;
         updatedAt: Date;
         status: import("@prisma/client").$Enums.OrderStatus;
-        discount: import("@prisma/client-runtime-utils").Decimal;
+        discount: Prisma.Decimal;
+        idempotencyKey: string | null;
+        idempotencyRequestHash: string | null;
+        source: import("@prisma/client").$Enums.OrderSource;
+        customerName: string | null;
+        customerPhone: string | null;
+        customerEmail: string | null;
         inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
-        subtotal: import("@prisma/client-runtime-utils").Decimal;
-        shippingFee: import("@prisma/client-runtime-utils").Decimal;
-        total: import("@prisma/client-runtime-utils").Decimal;
+        subtotal: Prisma.Decimal;
+        shippingFee: Prisma.Decimal;
+        total: Prisma.Decimal;
         voucherCode: string | null;
-        shippingAddress: import("@prisma/client/runtime/client").JsonValue;
+        shippingAddress: Prisma.JsonValue;
         note: string | null;
         paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-        userId: number;
+        userId: number | null;
+        createdById: number | null;
     }>;
     getPayments(page?: number, limit?: number, method?: string, status?: string): Promise<{
         items: ({
@@ -762,23 +792,30 @@ export declare class AdminService {
                         fullName: string | null;
                         avatarUrl: string | null;
                     } | null;
-                };
+                } | null;
             } & {
                 id: number;
                 createdAt: Date;
                 updatedAt: Date;
                 status: import("@prisma/client").$Enums.OrderStatus;
-                discount: import("@prisma/client-runtime-utils").Decimal;
+                discount: Prisma.Decimal;
+                idempotencyKey: string | null;
+                idempotencyRequestHash: string | null;
+                source: import("@prisma/client").$Enums.OrderSource;
+                customerName: string | null;
+                customerPhone: string | null;
+                customerEmail: string | null;
                 inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
-                subtotal: import("@prisma/client-runtime-utils").Decimal;
-                shippingFee: import("@prisma/client-runtime-utils").Decimal;
-                total: import("@prisma/client-runtime-utils").Decimal;
+                subtotal: Prisma.Decimal;
+                shippingFee: Prisma.Decimal;
+                total: Prisma.Decimal;
                 voucherCode: string | null;
-                shippingAddress: import("@prisma/client/runtime/client").JsonValue;
+                shippingAddress: Prisma.JsonValue;
                 note: string | null;
                 paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
                 paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-                userId: number;
+                userId: number | null;
+                createdById: number | null;
             };
         } & {
             id: number;
@@ -786,9 +823,9 @@ export declare class AdminService {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.PaymentStatus;
             method: import("@prisma/client").$Enums.PaymentMethod;
-            amount: import("@prisma/client-runtime-utils").Decimal;
+            amount: Prisma.Decimal;
             transactionId: string | null;
-            gatewayData: import("@prisma/client/runtime/client").JsonValue | null;
+            gatewayData: Prisma.JsonValue | null;
             paidAt: Date | null;
             orderId: number;
         })[];
@@ -805,9 +842,9 @@ export declare class AdminService {
         updatedAt: Date;
         status: import("@prisma/client").$Enums.PaymentStatus;
         method: import("@prisma/client").$Enums.PaymentMethod;
-        amount: import("@prisma/client-runtime-utils").Decimal;
+        amount: Prisma.Decimal;
         transactionId: string | null;
-        gatewayData: import("@prisma/client/runtime/client").JsonValue | null;
+        gatewayData: Prisma.JsonValue | null;
         paidAt: Date | null;
         orderId: number;
     }>;
@@ -820,9 +857,9 @@ export declare class AdminService {
             updatedAt: Date;
             code: string;
             discountType: string;
-            discountValue: import("@prisma/client-runtime-utils").Decimal;
-            minOrderValue: import("@prisma/client-runtime-utils").Decimal;
-            maxDiscount: import("@prisma/client-runtime-utils").Decimal | null;
+            discountValue: Prisma.Decimal;
+            minOrderValue: Prisma.Decimal;
+            maxDiscount: Prisma.Decimal | null;
             usageLimit: number | null;
             usedCount: number;
             startsAt: Date | null;
@@ -843,9 +880,9 @@ export declare class AdminService {
         updatedAt: Date;
         code: string;
         discountType: string;
-        discountValue: import("@prisma/client-runtime-utils").Decimal;
-        minOrderValue: import("@prisma/client-runtime-utils").Decimal;
-        maxDiscount: import("@prisma/client-runtime-utils").Decimal | null;
+        discountValue: Prisma.Decimal;
+        minOrderValue: Prisma.Decimal;
+        maxDiscount: Prisma.Decimal | null;
         usageLimit: number | null;
         usedCount: number;
         startsAt: Date | null;
@@ -859,9 +896,9 @@ export declare class AdminService {
         updatedAt: Date;
         code: string;
         discountType: string;
-        discountValue: import("@prisma/client-runtime-utils").Decimal;
-        minOrderValue: import("@prisma/client-runtime-utils").Decimal;
-        maxDiscount: import("@prisma/client-runtime-utils").Decimal | null;
+        discountValue: Prisma.Decimal;
+        minOrderValue: Prisma.Decimal;
+        maxDiscount: Prisma.Decimal | null;
         usageLimit: number | null;
         usedCount: number;
         startsAt: Date | null;
@@ -875,9 +912,9 @@ export declare class AdminService {
         updatedAt: Date;
         code: string;
         discountType: string;
-        discountValue: import("@prisma/client-runtime-utils").Decimal;
-        minOrderValue: import("@prisma/client-runtime-utils").Decimal;
-        maxDiscount: import("@prisma/client-runtime-utils").Decimal | null;
+        discountValue: Prisma.Decimal;
+        minOrderValue: Prisma.Decimal;
+        maxDiscount: Prisma.Decimal | null;
         usageLimit: number | null;
         usedCount: number;
         startsAt: Date | null;
@@ -946,8 +983,8 @@ export declare class AdminService {
         badgeType: string | null;
         recommended: boolean;
         approvalRate: string | null;
-        interestRate: import("@prisma/client-runtime-utils").Decimal;
-        partnerMonthlyFee: import("@prisma/client-runtime-utils").Decimal;
+        interestRate: Prisma.Decimal;
+        partnerMonthlyFee: Prisma.Decimal;
         partnerMonthlyFeeLabel: string | null;
         subtext: string | null;
         breakdownNote: string | null;
@@ -961,8 +998,8 @@ export declare class AdminService {
         badgeType: string | null;
         recommended: boolean;
         approvalRate: string | null;
-        interestRate: import("@prisma/client-runtime-utils").Decimal;
-        partnerMonthlyFee: import("@prisma/client-runtime-utils").Decimal;
+        interestRate: Prisma.Decimal;
+        partnerMonthlyFee: Prisma.Decimal;
         partnerMonthlyFeeLabel: string | null;
         subtext: string | null;
         breakdownNote: string | null;
@@ -976,8 +1013,8 @@ export declare class AdminService {
         badgeType: string | null;
         recommended: boolean;
         approvalRate: string | null;
-        interestRate: import("@prisma/client-runtime-utils").Decimal;
-        partnerMonthlyFee: import("@prisma/client-runtime-utils").Decimal;
+        interestRate: Prisma.Decimal;
+        partnerMonthlyFee: Prisma.Decimal;
         partnerMonthlyFeeLabel: string | null;
         subtext: string | null;
         breakdownNote: string | null;
@@ -991,8 +1028,8 @@ export declare class AdminService {
         badgeType: string | null;
         recommended: boolean;
         approvalRate: string | null;
-        interestRate: import("@prisma/client-runtime-utils").Decimal;
-        partnerMonthlyFee: import("@prisma/client-runtime-utils").Decimal;
+        interestRate: Prisma.Decimal;
+        partnerMonthlyFee: Prisma.Decimal;
         partnerMonthlyFeeLabel: string | null;
         subtext: string | null;
         breakdownNote: string | null;
@@ -1001,8 +1038,29 @@ export declare class AdminService {
     getInstallmentApplications(status?: string): any[];
     updateInstallmentStatus(id: string, status: string, note?: string): any;
     private static tradeInRequests;
-    getTradeInRequests(status?: string): any[];
-    updateTradeInRequest(id: string, status: string, estimatedPrice?: number, note?: string): any;
+    getTradeInRequests(status?: string): Promise<any[]>;
+    createTradeInRequest(data: {
+        customerName: string;
+        phone: string;
+        oldDevice: string;
+        desiredDevice: string;
+        estimatedPrice: number;
+        bonusSubsidy?: number;
+    }): Promise<{
+        id: string;
+        estimatedPrice: number;
+        bonusSubsidy: number;
+        totalDeduction: number;
+        createdAt: Date;
+        updatedAt: Date;
+        code: string;
+        status: string;
+        customerName: string;
+        phone: string;
+        oldDevice: string;
+        desiredDevice: string;
+    }>;
+    updateTradeInRequest(id: string, status: string, estimatedPrice?: number, note?: string): Promise<any>;
     private static warrantyRecords;
     getWarrantyRecords(search?: string): any[];
     createWarrantyRecord(data: any): {

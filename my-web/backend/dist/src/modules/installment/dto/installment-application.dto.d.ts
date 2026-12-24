@@ -39,6 +39,20 @@ export declare class CreateInstallmentApplicationDto {
     signatureUrl?: string;
     orderId?: number;
 }
+export declare class CreateManualInstallmentApplicationDto {
+    financePartnerId: string;
+    productName: string;
+    productPrice: number;
+    prepaidPercent: number;
+    downPayment: number;
+    financedAmount: number;
+    termMonths: number;
+    monthlyPayment: number;
+    fullName: string;
+    citizenId: string;
+    phoneNumber: string;
+    email?: string;
+}
 export declare class ResubmitInstallmentDto {
     notes: string;
     idCardFrontUrl?: string;

@@ -9,6 +9,19 @@
 export const appConfig = () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
   nodeEnv: process.env.NODE_ENV ?? 'development',
+  qrPaymentSimulation:
+    process.env.NODE_ENV !== 'production' &&
+    process.env.QR_PAYMENT_SIMULATION === 'true',
+
+  appointments: {
+    timezone: 'Asia/Ho_Chi_Minh',
+    locationName: 'Sóc Mobile - Nguyễn Trãi',
+    locationAddress: '180 Nguyễn Trãi, Quận Thanh Xuân, Hà Nội',
+    openingTime: '08:00',
+    closingTime: '22:00',
+    slotDurationMinutes: 30,
+    capacityPerSlot: 1,
+  },
 
   database: {
     url: process.env.DATABASE_URL ?? '',

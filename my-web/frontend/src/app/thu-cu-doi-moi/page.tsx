@@ -28,13 +28,16 @@ import {
   ShieldCheck, 
   Info,
   MapPin,
-  Sparkles
+  Sparkles,
+  CalendarDays,
 } from 'lucide-react';
 import Header from '@/components/base/Header';
 import Footer from '@/components/base/Footer';
 import { formatVND } from '@/utils/format';
 import { APP_CONFIG } from '@/constants/config';
 import { toast } from '@/store/useToastStore';
+import { AppointmentBookingDialog } from '@/components/features/trade-in/AppointmentBookingDialog';
+import { AppointmentHistoryDialog } from '@/components/features/trade-in/AppointmentHistoryDialog';
 
 interface ChatMessage {
   sender: 'USER' | 'AI';
@@ -45,6 +48,8 @@ interface ChatMessage {
 
 export default function TradeInPage() {
   const [isCopied, setIsCopied] = useState(false);
+  const [isAppointmentDialogOpen, setIsAppointmentDialogOpen] = useState(false);
+  const [isAppointmentHistoryOpen, setIsAppointmentHistoryOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -384,39 +389,46 @@ export default function TradeInPage() {
 
           {/* Action CTAs */}
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '16px' }}>
-            <Link 
-              href="/checkout?fulfillment=STORE_PICKUP&voucher=TROGIA1M&discount=1000000"
-              className="btn btn-primary" 
-              style={{ textDecoration: 'none', padding: '14px 28px', borderRadius: '14px', fontWeight: 900, fontSize: '15px' }}
+            <button
+              type="button"
+              onClick={() => setIsAppointmentDialogOpen(true)}
+              className="btn btn-primary"
+              style={{ padding: '14px 28px', borderRadius: '14px', fontWeight: 900, fontSize: '15px' }}
             >
-              Đã có định giá AI - Tiến hành Lên đời máy mới <ChevronRight size={18} style={{ verticalAlign: 'middle' }} />
-            </Link>
-
-            <a 
-              href={APP_CONFIG.SOCIAL.FACEBOOK_SUPPORT}
-              target="_blank"
-              rel="noopener noreferrer"
+              Tiến hành đặt lịch hẹn <ChevronRight size={18} style={{ verticalAlign: 'middle' }} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAppointmentHistoryOpen(true)}
               style={{
+                padding: '14px 28px',
+                borderRadius: '14px',
+                fontWeight: 900,
+                fontSize: '15px',
+                color: '#3157d5',
+                background: 'var(--bg-primary)',
+                border: '1px solid #3157d5',
+                cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '14px 24px',
-                borderRadius: '14px',
-                border: '1px solid #2563eb',
-                background: 'rgba(37, 99, 235, 0.08)',
-                color: '#2563eb',
-                fontWeight: 800,
-                fontSize: '14px',
-                textDecoration: 'none'
               }}
             >
-              <MessageCircle size={18} /> Chat Facebook trao đổi với Admin
-            </a>
+              <CalendarDays size={18} /> Xem lịch hẹn của bạn
+            </button>
           </div>
 
         </div>
       </main>
 
+      <AppointmentBookingDialog
+        open={isAppointmentDialogOpen}
+        onOpenChange={setIsAppointmentDialogOpen}
+      />
+      <AppointmentHistoryDialog
+        open={isAppointmentHistoryOpen}
+        onOpenChange={setIsAppointmentHistoryOpen}
+      />
       <Footer />
     </div>
   );

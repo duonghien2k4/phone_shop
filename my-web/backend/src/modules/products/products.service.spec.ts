@@ -10,6 +10,11 @@ describe('ProductsService reviews', () => {
     order: {
       findFirst: jest.fn(),
     },
+    review: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
   } as unknown as PrismaService;
 
   const service = new ProductsService(prisma);
@@ -64,5 +69,35 @@ describe('ProductsService reviews', () => {
     await expect(service.canUserReview('phone-slug', 56)).resolves.toMatchObject({
       canReview: false,
     });
+  });
+
+  it('creates a new review for each submission by the same customer', async () => {
+    (prisma.product.findFirst as jest.Mock).mockResolvedValue({ id: 12 });
+    (prisma.order.findFirst as jest.Mock).mockResolvedValue({ id: 34 });
+    (prisma.review.create as jest.Mock).mockResolvedValue({ id: 78 });
+
+    await service.createReview('phone-slug', 56, {
+      rating: 5,
+      comment: 'First review',
+    });
+    await service.createReview('phone-slug', 56, {
+      rating: 4,
+      comment: 'Second review',
+    });
+
+    expect(prisma.review.create).toHaveBeenCalledTimes(2);
+    expect(prisma.review.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: 56,
+          productId: 12,
+          rating: 4,
+          comment: 'Second review',
+        }),
+      }),
+    );
+    expect(prisma.review.findFirst).not.toHaveBeenCalled();
+    expect(prisma.review.update).not.toHaveBeenCalled();
   });
 });

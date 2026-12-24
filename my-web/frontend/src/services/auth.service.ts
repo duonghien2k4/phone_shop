@@ -48,7 +48,12 @@ const clearDemoUser = () => {
   window.localStorage.removeItem(DEMO_TOKEN_KEY);
 };
 
-const buildDemoUser = (email: string, fullName?: string, role: AuthUser['role'] = 'CUSTOMER'): AuthUser => {
+const buildDemoUser = (
+  email: string,
+  fullName?: string,
+  role: AuthUser['role'] = 'CUSTOMER',
+  phone?: string,
+): AuthUser => {
   const normalizedName = (fullName || email.split('@')[0] || 'Khách hàng')
     .trim()
     .replace(/\s+/g, ' ');
@@ -58,6 +63,7 @@ const buildDemoUser = (email: string, fullName?: string, role: AuthUser['role'] 
     email: email.trim().toLowerCase(),
     role,
     fullName: normalizedName,
+    phone,
   };
 };
 
@@ -77,7 +83,7 @@ export const authService = {
     } catch {
       const email = (data.email ?? '').trim().toLowerCase();
       const fullName = (data.fullName ?? 'Khách hàng').trim();
-      const user = buildDemoUser(email, fullName, 'CUSTOMER');
+      const user = buildDemoUser(email, fullName, 'CUSTOMER', data.phone);
 
       setDemoUser(user);
       return user;

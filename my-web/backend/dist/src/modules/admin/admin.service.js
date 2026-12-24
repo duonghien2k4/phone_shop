@@ -14,6 +14,7 @@ exports.AdminService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../../database/prisma.service");
 const client_1 = require("@prisma/client");
+const node_crypto_1 = require("node:crypto");
 let AdminService = class AdminService {
     static { AdminService_1 = this; }
     prisma;
@@ -46,16 +47,13 @@ let AdminService = class AdminService {
         const inventoryHealthyVariants = await this.prisma.inventory.count({
             where: { status: client_1.StockStatus.IN_STOCK },
         });
-        const revenueAggregate = await this.prisma.order.aggregate({
-            where: { paymentStatus: client_1.PaymentStatus.PAID },
-            _sum: { total: true },
-        });
-        const totalRevenue = Number(revenueAggregate._sum.total ?? 0);
         const recentOrders = await this.prisma.order.findMany({
             take: 5,
             orderBy: { createdAt: 'desc' },
             include: {
-                user: { select: { email: true, profile: { select: { fullName: true } } } },
+                user: {
+                    select: { email: true, profile: { select: { fullName: true } } },
+                },
                 items: true,
             },
         });
@@ -97,13 +95,51 @@ let AdminService = class AdminService {
                 },
             },
         });
+        const paidOrders = await this.prisma.order.findMany({
+            where: {
+                OR: [
+                    { payment: { is: { status: client_1.PaymentStatus.PAID } } },
+                    {
+                        payment: { is: null },
+                        paymentStatus: client_1.PaymentStatus.PAID,
+                    },
+                ],
+            },
+            select: {
+                createdAt: true,
+                updatedAt: true,
+                total: true,
+                subtotal: true,
+                discount: true,
+                paymentMethod: true,
+                payment: {
+                    select: {
+                        amount: true,
+                        paidAt: true,
+                    },
+                },
+                items: {
+                    select: {
+                        quantity: true,
+                        unitCostSnapshot: true,
+                        variant: {
+                            select: {
+                                purchasePrice: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
         const monthlyData = Array.from({ length: 12 }, (_, monthIndex) => ({
             month: `Th ${monthIndex + 1}`,
             revenue: 0,
             grossProfit: 0,
             orders: 0,
+            paidOrders: 0,
         }));
         const paymentMethods = new Map();
+        const totalRevenue = paidOrders.reduce((sum, order) => sum + Number(order.payment?.amount ?? order.total), 0);
         let yearToDateRevenue = 0;
         let yearToDateGrossProfit = 0;
         let yearToDateCostedProductRevenue = 0;
@@ -113,37 +149,42 @@ let AdminService = class AdminService {
         for (const order of yearlyOrders) {
             const month = monthlyData[order.createdAt.getUTCMonth()];
             month.orders += 1;
-            if (order.paymentStatus === client_1.PaymentStatus.PAID) {
-                const revenue = Number(order.total);
-                month.revenue += revenue;
-                yearToDateRevenue += revenue;
-                yearToDatePaidOrders += 1;
-                const paymentMethod = paymentMethods.get(order.paymentMethod) ?? {
-                    revenue: 0,
-                    orders: 0,
-                };
-                paymentMethod.revenue += revenue;
-                paymentMethod.orders += 1;
-                paymentMethods.set(order.paymentMethod, paymentMethod);
-                const hasCurrentCostFallback = order.items.length > 0 &&
-                    order.items.every((item) => (item.unitCostSnapshot !== null &&
-                        item.unitCostSnapshot !== undefined) ||
-                        (item.variant?.purchasePrice !== null &&
-                            item.variant?.purchasePrice !== undefined));
-                if (!hasCurrentCostFallback) {
-                    yearToDatePaidOrdersMissingCost += 1;
-                    continue;
-                }
-                const productRevenue = Number(order.subtotal) - Number(order.discount);
-                const cost = order.items.reduce((sum, item) => sum +
-                    Number(item.unitCostSnapshot ?? item.variant?.purchasePrice ?? 0) *
-                        item.quantity, 0);
-                const grossProfit = productRevenue - cost;
-                month.grossProfit += grossProfit;
-                yearToDateGrossProfit += grossProfit;
-                yearToDateCostedProductRevenue += productRevenue;
-                yearToDatePaidOrdersWithCost += 1;
+        }
+        for (const order of paidOrders) {
+            const paidAt = order.payment?.paidAt ?? order.updatedAt ?? order.createdAt;
+            if (paidAt < yearStart || paidAt >= nextYearStart)
+                continue;
+            const month = monthlyData[paidAt.getUTCMonth()];
+            const revenue = Number(order.payment?.amount ?? order.total);
+            month.revenue += revenue;
+            month.paidOrders += 1;
+            yearToDateRevenue += revenue;
+            yearToDatePaidOrders += 1;
+            const paymentMethod = paymentMethods.get(order.paymentMethod) ?? {
+                revenue: 0,
+                orders: 0,
+            };
+            paymentMethod.revenue += revenue;
+            paymentMethod.orders += 1;
+            paymentMethods.set(order.paymentMethod, paymentMethod);
+            const hasCurrentCostFallback = order.items.length > 0 &&
+                order.items.every((item) => (item.unitCostSnapshot !== null &&
+                    item.unitCostSnapshot !== undefined) ||
+                    (item.variant?.purchasePrice !== null &&
+                        item.variant?.purchasePrice !== undefined));
+            if (!hasCurrentCostFallback) {
+                yearToDatePaidOrdersMissingCost += 1;
+                continue;
             }
+            const productRevenue = Number(order.subtotal) - Number(order.discount);
+            const cost = order.items.reduce((sum, item) => sum +
+                Number(item.unitCostSnapshot ?? item.variant?.purchasePrice ?? 0) *
+                    item.quantity, 0);
+            const grossProfit = productRevenue - cost;
+            month.grossProfit += grossProfit;
+            yearToDateGrossProfit += grossProfit;
+            yearToDateCostedProductRevenue += productRevenue;
+            yearToDatePaidOrdersWithCost += 1;
         }
         return {
             year,
@@ -213,7 +254,11 @@ let AdminService = class AdminService {
         };
     }
     async createProduct(data) {
-        const slug = data.slug || data.name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+        const slug = data.slug ||
+            data.name
+                .toLowerCase()
+                .replace(/[^a-z0-9]/g, '-')
+                .replace(/-+/g, '-');
         return this.prisma.product.create({
             data: {
                 name: data.name,
@@ -293,6 +338,8 @@ let AdminService = class AdminService {
             updateData.image = data.image;
         if (data.description !== undefined)
             updateData.description = data.description;
+        if (data.specs !== undefined)
+            updateData.specs = data.specs;
         if (data.badge !== undefined)
             updateData.badge = data.badge;
         if (data.badgeType !== undefined)
@@ -328,7 +375,8 @@ let AdminService = class AdminService {
         });
     }
     async createVariant(productId, data) {
-        const sku = data.sku || `SOC-${productId}-${data.storage}-${Date.now().toString().slice(-4)}`;
+        const sku = data.sku ||
+            `SOC-${productId}-${data.storage}-${Date.now().toString().slice(-4)}`;
         const stock = data.stock ?? 50;
         return this.prisma.productVariant.create({
             data: {
@@ -443,7 +491,10 @@ let AdminService = class AdminService {
         });
     }
     async createBrand(data) {
-        const slug = data.name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+        const slug = data.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '-')
+            .replace(/-+/g, '-');
         return this.prisma.brand.create({
             data: {
                 name: data.name,
@@ -470,7 +521,10 @@ let AdminService = class AdminService {
         });
     }
     async createCategory(data) {
-        const slug = data.name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+        const slug = data.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '-')
+            .replace(/-+/g, '-');
         return this.prisma.category.create({
             data: {
                 name: data.name,
@@ -512,7 +566,9 @@ let AdminService = class AdminService {
                 include: {
                     variant: {
                         include: {
-                            product: { select: { id: true, name: true, image: true, brand: true } },
+                            product: {
+                                select: { id: true, name: true, image: true, brand: true },
+                            },
                         },
                     },
                 },
@@ -592,7 +648,9 @@ let AdminService = class AdminService {
             }
             const receipt = await transaction.stockReceipt.create({
                 data: {
-                    supplier: typeof data.supplier === 'string' ? data.supplier.trim() || null : null,
+                    supplier: typeof data.supplier === 'string'
+                        ? data.supplier.trim() || null
+                        : null,
                     billImageUrl: typeof data.billImageUrl === 'string' ? data.billImageUrl : null,
                     ocrText: typeof data.ocrText === 'string' ? data.ocrText : null,
                     items: {
@@ -643,6 +701,9 @@ let AdminService = class AdminService {
         if (search) {
             where.OR = [
                 { voucherCode: { contains: search, mode: 'insensitive' } },
+                { customerName: { contains: search, mode: 'insensitive' } },
+                { customerPhone: { contains: search, mode: 'insensitive' } },
+                { customerEmail: { contains: search, mode: 'insensitive' } },
                 { user: { email: { contains: search, mode: 'insensitive' } } },
             ];
         }
@@ -705,10 +766,12 @@ let AdminService = class AdminService {
             const releasesInventory = nextStatus === client_1.OrderStatus.CANCELLED ||
                 nextStatus === client_1.OrderStatus.REFUNDED;
             let allocationStatus = currentOrder.inventoryAllocationStatus;
-            if (entersFulfillment && allocationStatus === client_1.InventoryAllocationStatus.RELEASED) {
+            if (entersFulfillment &&
+                allocationStatus === client_1.InventoryAllocationStatus.RELEASED) {
                 throw new common_1.BadRequestException('Đơn đã hủy giữ hàng nên không thể tiếp tục xử lý');
             }
-            if (entersFulfillment && allocationStatus === client_1.InventoryAllocationStatus.RESERVED) {
+            if (entersFulfillment &&
+                allocationStatus === client_1.InventoryAllocationStatus.RESERVED) {
                 for (const item of currentOrder.items) {
                     const updated = await transaction.$executeRaw `
             UPDATE "inventories"
@@ -784,14 +847,22 @@ let AdminService = class AdminService {
                 },
                 include: { payment: true },
             });
-            if (paymentStatus && updatedOrder.payment) {
-                await transaction.payment.update({
+            if (paymentStatus) {
+                const updatedPayment = await transaction.payment.upsert({
                     where: { orderId: id },
-                    data: {
+                    update: {
                         status: paymentStatus,
-                        paidAt: paymentStatus === 'PAID' ? new Date() : undefined,
+                        paidAt: paymentStatus === 'PAID' ? new Date() : null,
+                    },
+                    create: {
+                        orderId: id,
+                        method: updatedOrder.paymentMethod,
+                        status: paymentStatus,
+                        amount: updatedOrder.total,
+                        paidAt: paymentStatus === 'PAID' ? new Date() : null,
                     },
                 });
+                return { ...updatedOrder, payment: updatedPayment };
             }
             return updatedOrder;
         });
@@ -812,7 +883,12 @@ let AdminService = class AdminService {
                 include: {
                     order: {
                         include: {
-                            user: { select: { email: true, profile: { select: { fullName: true, avatarUrl: true } } } },
+                            user: {
+                                select: {
+                                    email: true,
+                                    profile: { select: { fullName: true, avatarUrl: true } },
+                                },
+                            },
                         },
                     },
                 },
@@ -928,7 +1004,12 @@ let AdminService = class AdminService {
                 orderBy: { createdAt: 'desc' },
                 include: {
                     product: { select: { id: true, name: true, image: true } },
-                    user: { select: { email: true, profile: { select: { fullName: true, avatarUrl: true } } } },
+                    user: {
+                        select: {
+                            email: true,
+                            profile: { select: { fullName: true, avatarUrl: true } },
+                        },
+                    },
                 },
             }),
             this.prisma.review.count({ where }),
@@ -1085,23 +1166,98 @@ let AdminService = class AdminService {
             createdAt: '2026-10-16T11:10:00Z',
         },
     ];
-    getTradeInRequests(status = '') {
-        if (!status)
-            return AdminService_1.tradeInRequests;
-        return AdminService_1.tradeInRequests.filter((item) => item.status === status);
+    async getTradeInRequests(status = '') {
+        const savedRequests = await this.prisma.tradeInRequest.findMany({
+            orderBy: { createdAt: 'desc' },
+        });
+        const requests = [
+            ...AdminService_1.tradeInRequests,
+            ...savedRequests.map((request) => ({
+                ...request,
+                id: request.code,
+                estimatedPrice: Number(request.estimatedPrice),
+                bonusSubsidy: Number(request.bonusSubsidy),
+                totalDeduction: Number(request.totalDeduction),
+            })),
+        ].sort((first, second) => new Date(second.createdAt).getTime() -
+            new Date(first.createdAt).getTime());
+        return status
+            ? requests.filter((request) => request.status === status)
+            : requests;
     }
-    updateTradeInRequest(id, status, estimatedPrice, note) {
-        const req = AdminService_1.tradeInRequests.find((r) => r.id === id);
-        if (!req)
-            throw new common_1.NotFoundException('Không tìm thấy yêu cầu thu cũ');
-        req.status = status;
-        if (estimatedPrice !== undefined) {
-            req.estimatedPrice = estimatedPrice;
-            req.totalDeduction = estimatedPrice + (req.bonusSubsidy || 0);
+    async createTradeInRequest(data) {
+        const customerName = data.customerName?.trim();
+        const phone = data.phone?.trim();
+        const oldDevice = data.oldDevice?.trim();
+        const desiredDevice = data.desiredDevice?.trim();
+        const estimatedPrice = Number(data.estimatedPrice);
+        const bonusSubsidy = Number(data.bonusSubsidy ?? 0);
+        if (!customerName || !phone || !oldDevice || !desiredDevice) {
+            throw new common_1.BadRequestException('Vui lòng nhập đầy đủ thông tin khách hàng và thiết bị');
         }
-        if (note)
-            req.note = note;
-        return req;
+        if (!Number.isFinite(estimatedPrice) ||
+            estimatedPrice < 0 ||
+            !Number.isFinite(bonusSubsidy) ||
+            bonusSubsidy < 0) {
+            throw new common_1.BadRequestException('Giá thu vào và trợ giá phải là số không âm');
+        }
+        const code = `TC-${(0, node_crypto_1.randomInt)(100000, 1000000)}`;
+        const request = await this.prisma.tradeInRequest.create({
+            data: {
+                code,
+                customerName,
+                phone,
+                oldDevice,
+                desiredDevice,
+                estimatedPrice,
+                bonusSubsidy,
+                totalDeduction: estimatedPrice + bonusSubsidy,
+            },
+        });
+        return {
+            ...request,
+            id: request.code,
+            estimatedPrice: Number(request.estimatedPrice),
+            bonusSubsidy: Number(request.bonusSubsidy),
+            totalDeduction: Number(request.totalDeduction),
+        };
+    }
+    async updateTradeInRequest(id, status, estimatedPrice, note) {
+        const req = AdminService_1.tradeInRequests.find((r) => r.id === id);
+        if (req) {
+            req.status = status;
+            if (estimatedPrice !== undefined) {
+                req.estimatedPrice = estimatedPrice;
+                req.totalDeduction = estimatedPrice + (req.bonusSubsidy || 0);
+            }
+            if (note)
+                req.note = note;
+            return req;
+        }
+        const existing = await this.prisma.tradeInRequest.findUnique({
+            where: { code: id },
+        });
+        if (!existing)
+            throw new common_1.NotFoundException('Không tìm thấy yêu cầu thu cũ');
+        const updated = await this.prisma.tradeInRequest.update({
+            where: { code: id },
+            data: {
+                status,
+                ...(estimatedPrice !== undefined
+                    ? {
+                        estimatedPrice,
+                        totalDeduction: estimatedPrice + Number(existing.bonusSubsidy),
+                    }
+                    : {}),
+            },
+        });
+        return {
+            ...updated,
+            id: updated.code,
+            estimatedPrice: Number(updated.estimatedPrice),
+            bonusSubsidy: Number(updated.bonusSubsidy),
+            totalDeduction: Number(updated.totalDeduction),
+        };
     }
     static warrantyRecords = [
         {
@@ -1147,7 +1303,10 @@ let AdminService = class AdminService {
             phone: data.phone,
             productName: data.productName,
             purchaseDate: data.purchaseDate || new Date().toISOString().split('T')[0],
-            warrantyExpiry: data.warrantyExpiry || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            warrantyExpiry: data.warrantyExpiry ||
+                new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+                    .toISOString()
+                    .split('T')[0],
             status: data.status || 'PROCESSING_REPAIR',
             issueReported: data.issueReported,
             technicianNote: data.technicianNote || 'Đã tiếp nhận sản phẩm',

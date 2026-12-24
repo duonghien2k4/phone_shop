@@ -932,6 +932,12 @@ html[data-theme='light'] .storefront-page .header-hotline .hotline-number {
   color: #172235;
 }
 
+html[data-theme='light'] .header-location-btn .loc-title strong,
+html[data-theme='light'] .header-hotline .hotline-label,
+html[data-theme='light'] .header-hotline .hotline-number {
+  color: #000000 !important;
+}
+
 html[data-theme='light'] .storefront-page .header-track-btn,
 html[data-theme='light'] .storefront-page .header-cart-btn {
   background: #edf3f9;
@@ -1298,11 +1304,11 @@ html[data-theme='light'] .storefront-page .theme-toggle-btn {
 
 .header-hotline:hover {
   background: rgba(255, 255, 255, 0.35);
-  border-color: #ffe600;
+  border-color: #000000;
 }
 
 .header-hotline .hotline-icon {
-  color: #ffe600;
+  color: #000000;
   flex-shrink: 0;
 }
 
@@ -4669,7 +4675,7 @@ html[data-theme='light'] .storefront-page .theme-toggle-btn {
   position: fixed;
   bottom: 24px;
   right: 24px;
-  z-index: 1000;
+  z-index: 1002;
 }
 
 .mini-soc-chat-trigger {
@@ -4805,6 +4811,13 @@ html[data-theme='light'] .storefront-page .theme-toggle-btn {
   color: #ffffff;
   border-bottom-right-radius: 4px;
   align-self: flex-end;
+}
+
+.chat-product-link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .chat-panel-footer {

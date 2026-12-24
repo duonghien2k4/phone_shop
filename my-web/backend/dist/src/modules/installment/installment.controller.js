@@ -48,6 +48,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.InstallmentController = void 0;
 const common_1 = require("@nestjs/common");
 const platform_express_1 = require("@nestjs/platform-express");
+const get_user_decorator_1 = require("../../common/decorators/get-user.decorator");
+const clerk_auth_guard_1 = require("../../common/guards/clerk-auth.guard");
 const installment_application_dto_1 = require("./dto/installment-application.dto");
 const installment_service_1 = require("./installment.service");
 const jwt = __importStar(require("jsonwebtoken"));
@@ -85,12 +87,8 @@ let InstallmentController = class InstallmentController {
         const userId = this.extractUserIdFromReq(req);
         return this.installmentService.createApplication(dto, userId);
     }
-    async getMyApplications(req) {
-        const userId = this.extractUserIdFromReq(req);
-        if (!userId) {
-            return [];
-        }
-        return this.installmentService.getMyApplications(userId);
+    async getMyApplications(user) {
+        return this.installmentService.getMyApplications(user.sub, user.email);
     }
     async trackApplication(code) {
         return this.installmentService.trackApplication(code);
@@ -172,7 +170,8 @@ __decorate([
 ], InstallmentController.prototype, "createApplication", null);
 __decorate([
     (0, common_1.Get)('applications/my'),
-    __param(0, (0, common_1.Req)()),
+    (0, common_1.UseGuards)(clerk_auth_guard_1.ClerkAuthGuard),
+    __param(0, (0, get_user_decorator_1.GetUser)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)

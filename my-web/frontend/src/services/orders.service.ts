@@ -5,8 +5,10 @@ export interface CreateOrderRequest {
   variantIds?: number[];
   shippingFee: number;
   discount: number;
+  paymentAmount?: number;
   voucherCode?: string | null;
   note?: string;
+  simulateQrPayment?: boolean;
   paymentMethod: 'COD' | 'BANK_TRANSFER' | 'STRIPE';
   shippingAddress: {
     name: string;
@@ -51,9 +53,16 @@ export interface CustomerOrderPayload {
 }
 
 export const ordersService = {
-  create: (request: CreateOrderRequest, accessToken: string) =>
-    api.post<{ id: number }>('/orders', request, {
-      headers: { Authorization: 'Bearer ' + accessToken },
+  create: (
+    request: CreateOrderRequest,
+    accessToken: string,
+    idempotencyKey: string,
+  ) =>
+    api.post<{ id: number; paymentStatus: 'PENDING' | 'PAID' }>('/orders', request, {
+      headers: {
+        Authorization: 'Bearer ' + accessToken,
+        'Idempotency-Key': idempotencyKey,
+      },
     }),
 
   findMyOrders: () =>

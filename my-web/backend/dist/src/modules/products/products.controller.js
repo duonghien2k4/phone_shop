@@ -39,7 +39,7 @@ let ProductsController = class ProductsController {
         return this.productsService.canUserReview(slug, user.sub);
     }
     submitReview(slug, user, body) {
-        return this.productsService.createOrUpdateReview(slug, user.sub, body);
+        return this.productsService.createReview(slug, user.sub, body);
     }
     create(dto, _user) {
         return this.productsService.create(dto);

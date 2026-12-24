@@ -1,10 +1,14 @@
+import type { UserPayload } from '../../common/decorators/get-user.decorator';
 import { AdminService } from './admin.service';
 import { CloudinaryUploadService } from './cloudinary-upload.service';
 import type { UploadedImageFile } from './cloudinary-upload.service';
+import { OrdersService } from '../orders/orders.service';
+import { CreateStoreOrderDto } from '../orders/dto/create-store-order.dto';
 export declare class AdminController {
     private readonly adminService;
     private readonly cloudinaryUploadService;
-    constructor(adminService: AdminService, cloudinaryUploadService: CloudinaryUploadService);
+    private readonly ordersService;
+    constructor(adminService: AdminService, cloudinaryUploadService: CloudinaryUploadService, ordersService: OrdersService);
     getDashboardStats(): Promise<{
         year: number;
         overview: {
@@ -30,7 +34,7 @@ export declare class AdminController {
                 profile: {
                     fullName: string | null;
                 } | null;
-            };
+            } | null;
             items: {
                 id: number;
                 createdAt: Date;
@@ -52,6 +56,12 @@ export declare class AdminController {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
             discount: import("@prisma/client-runtime-utils").Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
             subtotal: import("@prisma/client-runtime-utils").Decimal;
             shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -61,7 +71,8 @@ export declare class AdminController {
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         })[];
         popularItems: (import("@prisma/client").Prisma.PickEnumerable<import("@prisma/client").Prisma.OrderItemGroupByOutputType, ("productId" | "productName")[]> & {
             _sum: {
@@ -74,6 +85,7 @@ export declare class AdminController {
             revenue: number;
             grossProfit: number;
             orders: number;
+            paidOrders: number;
         }[];
         paymentMethodData: {
             revenue: number;
@@ -620,7 +632,7 @@ export declare class AdminController {
                     avatarUrl: string | null;
                     dateOfBirth: Date | null;
                 } | null;
-            };
+            } | null;
             items: {
                 id: number;
                 createdAt: Date;
@@ -654,6 +666,12 @@ export declare class AdminController {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
             discount: import("@prisma/client-runtime-utils").Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
             subtotal: import("@prisma/client-runtime-utils").Decimal;
             shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -663,7 +681,8 @@ export declare class AdminController {
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         })[];
         pagination: {
             page: number;
@@ -688,7 +707,7 @@ export declare class AdminController {
                 avatarUrl: string | null;
                 dateOfBirth: Date | null;
             } | null;
-        };
+        } | null;
         items: {
             id: number;
             createdAt: Date;
@@ -722,6 +741,12 @@ export declare class AdminController {
         updatedAt: Date;
         status: import("@prisma/client").$Enums.OrderStatus;
         discount: import("@prisma/client-runtime-utils").Decimal;
+        idempotencyKey: string | null;
+        idempotencyRequestHash: string | null;
+        source: import("@prisma/client").$Enums.OrderSource;
+        customerName: string | null;
+        customerPhone: string | null;
+        customerEmail: string | null;
         inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
         subtotal: import("@prisma/client-runtime-utils").Decimal;
         shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -731,7 +756,60 @@ export declare class AdminController {
         note: string | null;
         paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-        userId: number;
+        userId: number | null;
+        createdById: number | null;
+    }>;
+    createStoreOrder(dto: CreateStoreOrderDto, user: UserPayload): Promise<{
+        items: {
+            id: number;
+            createdAt: Date;
+            productId: number;
+            color: string;
+            storage: string;
+            imageUrl: string | null;
+            total: import("@prisma/client-runtime-utils").Decimal;
+            productName: string;
+            quantity: number;
+            unitPrice: import("@prisma/client-runtime-utils").Decimal;
+            unitCostSnapshot: import("@prisma/client-runtime-utils").Decimal | null;
+            variantId: number;
+            orderId: number;
+        }[];
+        payment: {
+            id: number;
+            createdAt: Date;
+            updatedAt: Date;
+            status: import("@prisma/client").$Enums.PaymentStatus;
+            method: import("@prisma/client").$Enums.PaymentMethod;
+            amount: import("@prisma/client-runtime-utils").Decimal;
+            transactionId: string | null;
+            gatewayData: import("@prisma/client/runtime/client").JsonValue | null;
+            paidAt: Date | null;
+            orderId: number;
+        } | null;
+    } & {
+        id: number;
+        createdAt: Date;
+        updatedAt: Date;
+        status: import("@prisma/client").$Enums.OrderStatus;
+        discount: import("@prisma/client-runtime-utils").Decimal;
+        idempotencyKey: string | null;
+        idempotencyRequestHash: string | null;
+        source: import("@prisma/client").$Enums.OrderSource;
+        customerName: string | null;
+        customerPhone: string | null;
+        customerEmail: string | null;
+        inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
+        subtotal: import("@prisma/client-runtime-utils").Decimal;
+        shippingFee: import("@prisma/client-runtime-utils").Decimal;
+        total: import("@prisma/client-runtime-utils").Decimal;
+        voucherCode: string | null;
+        shippingAddress: import("@prisma/client/runtime/client").JsonValue;
+        note: string | null;
+        paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
+        paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
+        userId: number | null;
+        createdById: number | null;
     }>;
     updateOrderStatus(id: number, data: {
         status: string;
@@ -755,6 +833,12 @@ export declare class AdminController {
         updatedAt: Date;
         status: import("@prisma/client").$Enums.OrderStatus;
         discount: import("@prisma/client-runtime-utils").Decimal;
+        idempotencyKey: string | null;
+        idempotencyRequestHash: string | null;
+        source: import("@prisma/client").$Enums.OrderSource;
+        customerName: string | null;
+        customerPhone: string | null;
+        customerEmail: string | null;
         inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
         subtotal: import("@prisma/client-runtime-utils").Decimal;
         shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -764,7 +848,8 @@ export declare class AdminController {
         note: string | null;
         paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
         paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-        userId: number;
+        userId: number | null;
+        createdById: number | null;
     }>;
     getPayments(page?: string, limit?: string, method?: string, status?: string): Promise<{
         items: ({
@@ -775,13 +860,19 @@ export declare class AdminController {
                         fullName: string | null;
                         avatarUrl: string | null;
                     } | null;
-                };
+                } | null;
             } & {
                 id: number;
                 createdAt: Date;
                 updatedAt: Date;
                 status: import("@prisma/client").$Enums.OrderStatus;
                 discount: import("@prisma/client-runtime-utils").Decimal;
+                idempotencyKey: string | null;
+                idempotencyRequestHash: string | null;
+                source: import("@prisma/client").$Enums.OrderSource;
+                customerName: string | null;
+                customerPhone: string | null;
+                customerEmail: string | null;
                 inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
                 subtotal: import("@prisma/client-runtime-utils").Decimal;
                 shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -791,7 +882,8 @@ export declare class AdminController {
                 note: string | null;
                 paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
                 paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-                userId: number;
+                userId: number | null;
+                createdById: number | null;
             };
         } & {
             id: number;
@@ -1014,12 +1106,33 @@ export declare class AdminController {
         subtext: string | null;
         breakdownNote: string | null;
     }>;
-    getTradeInRequests(status?: string): any[];
+    getTradeInRequests(status?: string): Promise<any[]>;
+    createTradeInRequest(data: {
+        customerName: string;
+        phone: string;
+        oldDevice: string;
+        desiredDevice: string;
+        estimatedPrice: number;
+        bonusSubsidy?: number;
+    }): Promise<{
+        id: string;
+        estimatedPrice: number;
+        bonusSubsidy: number;
+        totalDeduction: number;
+        createdAt: Date;
+        updatedAt: Date;
+        code: string;
+        status: string;
+        customerName: string;
+        phone: string;
+        oldDevice: string;
+        desiredDevice: string;
+    }>;
     updateTradeInRequest(id: string, data: {
         status: string;
         estimatedPrice?: number;
         note?: string;
-    }): any;
+    }): Promise<any>;
     getWarrantyRecords(search?: string): any[];
     createWarrantyRecord(data: any): {
         id: string;

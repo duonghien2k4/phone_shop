@@ -23,6 +23,7 @@ import {
   ChevronRight,
   Info,
 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import {
   installmentService,
   CustomerInstallmentApplication,
@@ -31,10 +32,15 @@ import { toast } from '@/store/useToastStore';
 
 function TrackingContent() {
   const searchParams = useSearchParams();
+  const { isAuthenticated, isInitialized } = useAuth();
   const initialCode = searchParams.get('code') || '';
 
   const [searchCode, setSearchCode] = useState(initialCode);
   const [app, setApp] = useState<CustomerInstallmentApplication | null>(null);
+  const [myApplications, setMyApplications] = useState<
+    CustomerInstallmentApplication[] | null
+  >(null);
+  const [myApplicationsError, setMyApplicationsError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -57,6 +63,34 @@ function TrackingContent() {
   const frontInputRef = useRef<HTMLInputElement>(null);
   const backInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!isInitialized || !isAuthenticated) return;
+
+    let cancelled = false;
+    void installmentService
+      .getMyApplications()
+      .then((applications) => {
+        if (!cancelled) {
+          setMyApplications(applications);
+          setMyApplicationsError('');
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setMyApplications([]);
+          setMyApplicationsError(
+            error instanceof Error
+              ? error.message
+              : 'Không thể tải danh sách hồ sơ trả góp.',
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isInitialized]);
+
   const handleSearch = async (codeToSearch?: string) => {
     const code = (codeToSearch ?? searchCode).trim();
     if (!code) {
@@ -68,6 +102,9 @@ function TrackingContent() {
     try {
       const data = await installmentService.trackApplication(code);
       setApp(data);
+      setMyApplications((current) =>
+        (current ?? []).map((item) => (item.id === data.id ? data : item)),
+      );
       if (data.status === 'NEED_MORE_INFO') {
         setResubmitAddress(data.currentAddress || '');
         setResubmitIncome(data.monthlyIncome || '');
@@ -133,6 +170,9 @@ function TrackingContent() {
         refPhone: resubmitRefPhone || undefined,
       });
       setApp(updated);
+      setMyApplications((current) =>
+        (current ?? []).map((item) => (item.id === updated.id ? updated : item)),
+      );
       setResubmitNotes('');
       toast.success('Đã gửi lại thông tin bổ sung thành công! Hồ sơ đang được kiểm tra lại.');
     } catch (err: any) {
@@ -148,6 +188,9 @@ function TrackingContent() {
     try {
       const updated = await installmentService.cancelApplication(app.id, cancelReason);
       setApp(updated);
+      setMyApplications((current) =>
+        (current ?? []).map((item) => (item.id === updated.id ? updated : item)),
+      );
       setIsCancelDialogOpen(false);
       toast.success('Đã hủy hồ sơ trả góp');
     } catch (err: any) {
@@ -262,6 +305,71 @@ function TrackingContent() {
           </Link>
           <span className="text-xs text-slate-400 font-mono">Quy trình thẩm định kiểm soát</span>
         </div>
+
+        {isInitialized && !isAuthenticated && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+            <Link href="/login" className="font-bold underline">
+              Đăng nhập
+            </Link>{' '}
+            để xem tự động các hồ sơ trả góp của bạn, hoặc nhập mã hồ sơ bên dưới.
+          </div>
+        )}
+
+        {isAuthenticated && (
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-slate-900">
+                Hồ sơ trả góp của bạn
+              </h2>
+              {myApplications !== null && (
+                <span className="text-xs text-slate-500">
+                  {myApplications.length} hồ sơ
+                </span>
+              )}
+            </div>
+
+            {myApplications === null ? (
+              <p className="text-sm text-slate-500">Đang tải hồ sơ trả góp...</p>
+            ) : myApplicationsError ? (
+              <p className="text-sm text-rose-600">{myApplicationsError}</p>
+            ) : myApplications.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Chưa tìm thấy hồ sơ trả góp nào gắn với tài khoản này.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {myApplications.map((application) => (
+                  <button
+                    key={application.id}
+                    type="button"
+                    onClick={() => {
+                      setSearchCode(application.applicationCode);
+                      void handleSearch(application.applicationCode);
+                    }}
+                    className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-left transition ${
+                      app?.id === application.id
+                        ? 'border-blue-300 bg-blue-50'
+                        : 'border-slate-200 hover:border-blue-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold text-slate-900">
+                        {application.productName}
+                      </span>
+                      <span className="mt-1 block font-mono text-xs text-blue-700">
+                        {application.applicationCode}
+                      </span>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      {getStatusBadge(application.status)}
+                      <ChevronRight className="size-4 text-slate-400" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Hero Search Box */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
@@ -621,6 +729,8 @@ function TrackingContent() {
                             ? 'Khách hàng gửi hồ sơ'
                             : h.action === 'STAFF_CLAIM'
                             ? 'Nhân viên tiếp nhận xử lý'
+                            : h.action === 'STAFF_CREATE'
+                            ? 'Nhân viên tạo hồ sơ tại cửa hàng'
                             : h.action === 'STAFF_REQUEST_INFO'
                             ? 'Yêu cầu bổ sung thông tin'
                             : h.action === 'CUSTOMER_RESUBMIT'

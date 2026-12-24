@@ -31,6 +31,7 @@ Tạo `backend/.env` dựa trên mẫu dưới đây. Thay toàn bộ giá trị
 ```dotenv
 PORT=3001
 NODE_ENV=development
+QR_PAYMENT_SIMULATION=true
 
 DATABASE_URL="postgresql://<USER>:<PASSWORD>@localhost:5432/phone_shop?schema=public"
 
@@ -72,6 +73,11 @@ STRIPE_WEBHOOK_SECRET=<Stripe webhook signing secret>
 FRONTEND_URL=http://localhost:3000
 ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://[::1]:3000
 ```
+
+`QR_PAYMENT_SIMULATION=true` mô phỏng thanh toán VietQR khi chạy môi trường
+không production. Chế độ này đánh dấu giao dịch là PAID sau khi khách xác nhận
+trên website; không sử dụng cho thanh toán tiền thật. Biến này luôn bị vô hiệu
+hóa khi `NODE_ENV=production`.
 
 ## 3. Hướng dẫn lấy từng biến
 

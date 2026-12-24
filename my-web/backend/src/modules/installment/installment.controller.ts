@@ -8,10 +8,14 @@ import {
   Post,
   Req,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
+import { GetUser } from '../../common/decorators/get-user.decorator';
+import type { UserPayload } from '../../common/decorators/get-user.decorator';
+import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import {
   CancelApplicationDto,
   CreateInstallmentApplicationDto,
@@ -80,12 +84,9 @@ export class InstallmentController {
   }
 
   @Get('applications/my')
-  async getMyApplications(@Req() req: Request) {
-    const userId = this.extractUserIdFromReq(req);
-    if (!userId) {
-      return [];
-    }
-    return this.installmentService.getMyApplications(userId);
+  @UseGuards(ClerkAuthGuard)
+  async getMyApplications(@GetUser() user: UserPayload) {
+    return this.installmentService.getMyApplications(user.sub, user.email);
   }
 
   @Get('applications/track/:code')

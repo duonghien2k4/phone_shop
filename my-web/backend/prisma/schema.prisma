@@ -41,8 +41,15 @@ enum OrderStatus {
   REFUNDED
 }
 
+enum OrderSource {
+  WEBSITE
+  STORE
+}
+
 enum PaymentMethod {
   COD
+  CASH
+  CARD
   VNPAY
   MOMO
   BANK_TRANSFER
@@ -68,6 +75,7 @@ enum DecisionSource {
 enum StatusHistoryActorType {
   CUSTOMER
   STAFF
+  ADMIN
   SYSTEM
 }
 
@@ -76,6 +84,24 @@ enum PaymentStatus {
   PAID
   FAILED
   REFUNDED
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum SupportConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum SupportMessageSenderType {
+  CUSTOMER
+  ADMIN
 }
 
 enum StockStatus {
@@ -95,26 +121,31 @@ enum InventoryAllocationStatus {
 // ================================================================
 
 model User {
-  id            Int        @id @default(autoincrement())
-  email         String     @unique
-  passwordHash  String
-  role          UserRole   @default(CUSTOMER)
-  status        UserStatus @default(PENDING_VERIFY)
-  otpCode       String?
-  otpExpiresAt  DateTime?
-  refreshToken  String?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id           Int        @id @default(autoincrement())
+  email        String     @unique
+  passwordHash String
+  role         UserRole   @default(CUSTOMER)
+  status       UserStatus @default(PENDING_VERIFY)
+  otpCode      String?
+  otpExpiresAt DateTime?
+  refreshToken String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
-  profile       UserProfile?
-  cart          Cart?
-  orders        Order[]
-  reviews       Review[]
-  userVouchers  UserVoucher[]
-  notifications Notification[]
-  conversations Conversation[]
-  bugReports    BugReport[]
-  wishlistItems WishlistItem[]
+  profile                 UserProfile?
+  cart                    Cart?
+  orders                  Order[]                  @relation("OrderCustomer")
+  createdOrders           Order[]                  @relation("OrderCreator")
+  reviews                 Review[]
+  userVouchers            UserVoucher[]
+  notifications           Notification[]
+  conversations           Conversation[]
+  supportConversations    SupportConversation[]    @relation("SupportConversationCustomer")
+  assignedSupportChats    SupportConversation[]    @relation("SupportConversationAssignee")
+  supportMessages         SupportMessage[]         @relation("SupportMessageSender")
+  supportReadCursors      SupportReadCursor[]
+  bugReports              BugReport[]
+  wishlistItems           WishlistItem[]
   installmentApplications InstallmentApplication[]
   reviewedInstallments    InstallmentApplication[] @relation("ReviewedInstallments")
 
@@ -122,16 +153,16 @@ model User {
 }
 
 model UserProfile {
-  id          Int      @id @default(autoincrement())
-  userId      Int      @unique
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique
   fullName    String?
   phone       String?
   avatarUrl   String?
   address     String?
   city        String?
   dateOfBirth DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -143,14 +174,14 @@ model UserProfile {
 // ================================================================
 
 model Brand {
-  id          Int       @id @default(autoincrement())
-  name        String    @unique // "Apple", "Samsung", "Xiaomi"
-  slug        String    @unique
+  id          Int      @id @default(autoincrement())
+  name        String   @unique // "Apple", "Samsung", "Xiaomi"
+  slug        String   @unique
   logoUrl     String?
   description String?
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   products Product[]
 
@@ -158,13 +189,13 @@ model Brand {
 }
 
 model Category {
-  id          Int       @id @default(autoincrement())
-  name        String    @unique // "Flagship", "Mid-range", "Budget", "Tablet"
-  slug        String    @unique
+  id          Int      @id @default(autoincrement())
+  name        String   @unique // "Flagship", "Mid-range", "Budget", "Tablet"
+  slug        String   @unique
   description String?
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   products Product[]
 
@@ -172,38 +203,38 @@ model Category {
 }
 
 model Product {
-  id          Int      @id @default(autoincrement())
-  name        String   // "iPhone 16 Pro Max 256GB"
-  slug        String   @unique
-  brandId     Int
-  categoryId  Int
-  description String?  @db.Text
-  specs       Json?    // { screen: "6.7 inch OLED", chip: "A18 Pro", battery: "4685mAh" }
-  basePrice   Decimal  @db.Decimal(12, 0) // Giá gốc (VND)
-  salePrice   Decimal? @db.Decimal(12, 0) // Giá khuyến mãi
-  discount    Int?     // % giảm giá
-  image       String?  // URL ảnh đại diện chính (khớp 1:1 với mock image)
-  badge       String?  // "Giảm -3%", "Trả góp 0%", "Mới"
-  badgeType   String?  // "danger", "success", "warning", "info"
-  soldCount   String?  // "1,5k"
+  id            Int      @id @default(autoincrement())
+  name          String // "iPhone 16 Pro Max 256GB"
+  slug          String   @unique
+  brandId       Int
+  categoryId    Int
+  description   String?  @db.Text
+  specs         Json? // { screen: "6.7 inch OLED", chip: "A18 Pro", battery: "4685mAh" }
+  basePrice     Decimal  @db.Decimal(12, 0) // Giá gốc (VND)
+  salePrice     Decimal? @db.Decimal(12, 0) // Giá khuyến mãi
+  discount      Int? // % giảm giá
+  image         String? // URL ảnh đại diện chính (khớp 1:1 với mock image)
+  badge         String? // "Giảm -3%", "Trả góp 0%", "Mới"
+  badgeType     String? // "danger", "success", "warning", "info"
+  soldCount     String? // "1,5k"
   promotionText String? // "Ưu đãi thanh toán quét mã QR..."
-  installment Boolean  @default(true)
-  fastDelivery Boolean @default(true)
-  rating      Decimal  @default(0) @db.Decimal(2, 1)
-  reviewCount Int      @default(0)
-  isActive    Boolean  @default(true)
-  isFeatured  Boolean  @default(false)
-  tags        String[] // ["5G", "AI Camera", "Flagship"]
+  installment   Boolean  @default(true)
+  fastDelivery  Boolean  @default(true)
+  rating        Decimal  @default(0) @db.Decimal(2, 1)
+  reviewCount   Int      @default(0)
+  isActive      Boolean  @default(true)
+  isFeatured    Boolean  @default(false)
+  tags          String[] // ["5G", "AI Camera", "Flagship"]
   // embedding   Unsupported("vector(1536)")?  // pgvector for AI search
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  brand     Brand    @relation(fields: [brandId], references: [id])
-  category  Category @relation(fields: [categoryId], references: [id])
-  variants  ProductVariant[]
-  images    ProductImage[]
-  reviews   Review[]
-  orderItems OrderItem[]
+  brand         Brand            @relation(fields: [brandId], references: [id])
+  category      Category         @relation(fields: [categoryId], references: [id])
+  variants      ProductVariant[]
+  images        ProductImage[]
+  reviews       Review[]
+  orderItems    OrderItem[]
   embeddingLogs EmbeddingLog[]
   wishlistItems WishlistItem[]
 
@@ -211,24 +242,24 @@ model Product {
 }
 
 model ProductVariant {
-  id         Int         @id @default(autoincrement())
-  productId  Int
-  color      String      // "Titan Đen", "Trắng Ngọc Trai"
-  storage    String      // "128GB", "256GB", "512GB", "1TB"
-  ram        String?     // "8GB", "12GB"
-  sku        String      @unique // "IPHONE16PM-256-BLACK"
-  price      Decimal     @db.Decimal(12, 0) // Override giá nếu khác base
+  id            Int      @id @default(autoincrement())
+  productId     Int
+  color         String // "Titan Đen", "Trắng Ngọc Trai"
+  storage       String // "128GB", "256GB", "512GB", "1TB"
+  ram           String? // "8GB", "12GB"
+  sku           String   @unique // "IPHONE16PM-256-BLACK"
+  price         Decimal  @db.Decimal(12, 0) // Override giá nếu khác base
   purchasePrice Decimal? @db.Decimal(12, 0) // Giá vốn hiện tại của biến thể
-  oldPrice   Decimal?    @db.Decimal(12, 0) // Giá niêm yết cũ
-  imageUrl   String?
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  oldPrice      Decimal? @db.Decimal(12, 0) // Giá niêm yết cũ
+  imageUrl      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  inventory  Inventory?
+  product           Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventory         Inventory?
   stockReceiptItems StockReceiptItem[]
-  cartItems  CartItem[]
-  orderItems OrderItem[]
+  cartItems         CartItem[]
+  orderItems        OrderItem[]
 
   @@unique([productId, color, storage])
   @@map("product_variants")
@@ -252,12 +283,12 @@ model ProductImage {
 // ================================================================
 
 model Inventory {
-  id          Int         @id @default(autoincrement())
-  variantId   Int         @unique
-  stock       Int         @default(0) // Số lượng tồn kho
-  reserved    Int         @default(0) // Đang được giữ cho đơn hàng chưa confirm
-  status      StockStatus @default(OUT_OF_STOCK)
-  updatedAt   DateTime    @updatedAt
+  id        Int         @id @default(autoincrement())
+  variantId Int         @unique
+  stock     Int         @default(0) // Số lượng tồn kho
+  reserved  Int         @default(0) // Đang được giữ cho đơn hàng chưa confirm
+  status    StockStatus @default(OUT_OF_STOCK)
+  updatedAt DateTime    @updatedAt
 
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
@@ -265,12 +296,12 @@ model Inventory {
 }
 
 model StockReceipt {
-  id            Int      @id @default(autoincrement())
-  supplier      String?
-  billImageUrl  String?
-  ocrText       String?  @db.Text
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id           Int      @id @default(autoincrement())
+  supplier     String?
+  billImageUrl String?
+  ocrText      String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   items StockReceiptItem[]
 
@@ -278,14 +309,14 @@ model StockReceipt {
 }
 
 model StockReceiptItem {
-  id          Int      @id @default(autoincrement())
-  receiptId   Int
-  variantId   Int
-  quantity    Int
-  unitCost    Decimal  @db.Decimal(12, 0)
-  createdAt   DateTime @default(now())
+  id        Int      @id @default(autoincrement())
+  receiptId Int
+  variantId Int
+  quantity  Int
+  unitCost  Decimal  @db.Decimal(12, 0)
+  createdAt DateTime @default(now())
 
-  receipt StockReceipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  receipt StockReceipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   variant ProductVariant @relation(fields: [variantId], references: [id])
 
   @@unique([receiptId, variantId])
@@ -297,13 +328,13 @@ model StockReceiptItem {
 // ================================================================
 
 model Cart {
-  id        Int        @id @default(autoincrement())
-  userId    Int        @unique
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items     CartItem[]
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
 
   @@map("carts")
 }
@@ -328,44 +359,54 @@ model CartItem {
 // ================================================================
 
 model Order {
-  id              Int           @id @default(autoincrement())
-  userId          Int
-  status          OrderStatus   @default(PENDING)
+  id                        Int                       @id @default(autoincrement())
+  userId                    Int?
+  idempotencyKey            String?                   @db.VarChar(128)
+  idempotencyRequestHash    String?                   @db.VarChar(64)
+  createdById               Int?
+  source                    OrderSource               @default(WEBSITE)
+  customerName              String?
+  customerPhone             String?
+  customerEmail             String?
+  status                    OrderStatus               @default(PENDING)
   inventoryAllocationStatus InventoryAllocationStatus @default(COMMITTED)
-  subtotal        Decimal       @db.Decimal(12, 0)
-  shippingFee     Decimal       @default(0) @db.Decimal(12, 0)
-  discount        Decimal       @default(0) @db.Decimal(12, 0)
-  total           Decimal       @db.Decimal(12, 0)
-  voucherCode     String?
-  shippingAddress Json          // { name, phone, address, city }
-  note            String?
-  paymentMethod   PaymentMethod @default(COD)
-  paymentStatus   PaymentStatus @default(PENDING)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  subtotal                  Decimal                   @db.Decimal(12, 0)
+  shippingFee               Decimal                   @default(0) @db.Decimal(12, 0)
+  discount                  Decimal                   @default(0) @db.Decimal(12, 0)
+  total                     Decimal                   @db.Decimal(12, 0)
+  voucherCode               String?
+  shippingAddress           Json // { name, phone, address, city }
+  note                      String?
+  paymentMethod             PaymentMethod             @default(COD)
+  paymentStatus             PaymentStatus             @default(PENDING)
+  createdAt                 DateTime                  @default(now())
+  updatedAt                 DateTime                  @updatedAt
 
-  user     User        @relation(fields: [userId], references: [id])
-  items    OrderItem[]
-  payment  Payment?
+  user                    User?                    @relation("OrderCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  createdBy               User?                    @relation("OrderCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  items                   OrderItem[]
+  payment                 Payment?
   installmentApplications InstallmentApplication[]
 
+  @@unique([userId, idempotencyKey])
+  @@index([source, createdAt])
   @@map("orders")
 }
 
 model OrderItem {
-  id          Int      @id @default(autoincrement())
-  orderId     Int
-  productId   Int
-  variantId   Int
-  productName String   // Snapshot
-  color       String   // Snapshot
-  storage     String   // Snapshot
-  imageUrl    String?  // Snapshot
-  quantity    Int
-  unitPrice   Decimal  @db.Decimal(12, 0) // Snapshot — giá tại thời điểm mua
+  id               Int      @id @default(autoincrement())
+  orderId          Int
+  productId        Int
+  variantId        Int
+  productName      String // Snapshot
+  color            String // Snapshot
+  storage          String // Snapshot
+  imageUrl         String? // Snapshot
+  quantity         Int
+  unitPrice        Decimal  @db.Decimal(12, 0) // Snapshot — giá tại thời điểm mua
   unitCostSnapshot Decimal? @db.Decimal(12, 0) // Snapshot — giá vốn tại thời điểm đặt hàng
-  total       Decimal  @db.Decimal(12, 0)
-  createdAt   DateTime @default(now())
+  total            Decimal  @db.Decimal(12, 0)
+  createdAt        DateTime @default(now())
 
   order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product        @relation(fields: [productId], references: [id])
@@ -379,20 +420,20 @@ model OrderItem {
 // ================================================================
 
 model Voucher {
-  id           Int      @id @default(autoincrement())
-  code         String   @unique
-  description  String?
-  discountType String   // "PERCENT" | "FIXED"
-  discountValue Decimal @db.Decimal(12, 0)
-  minOrderValue Decimal @default(0) @db.Decimal(12, 0)
-  maxDiscount  Decimal? @db.Decimal(12, 0)
-  usageLimit   Int?
-  usedCount    Int      @default(0)
-  isActive     Boolean  @default(true)
-  startsAt     DateTime?
-  expiresAt    DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            Int       @id @default(autoincrement())
+  code          String    @unique
+  description   String?
+  discountType  String // "PERCENT" | "FIXED"
+  discountValue Decimal   @db.Decimal(12, 0)
+  minOrderValue Decimal   @default(0) @db.Decimal(12, 0)
+  maxDiscount   Decimal?  @db.Decimal(12, 0)
+  usageLimit    Int?
+  usedCount     Int       @default(0)
+  isActive      Boolean   @default(true)
+  startsAt      DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   userVouchers UserVoucher[]
 
@@ -400,11 +441,11 @@ model Voucher {
 }
 
 model UserVoucher {
-  id        Int      @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   userId    Int
   voucherId Int
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   voucher Voucher @relation(fields: [voucherId], references: [id])
@@ -421,7 +462,7 @@ model Review {
   id        Int      @id @default(autoincrement())
   userId    Int
   productId Int
-  rating    Int      // 1-5
+  rating    Int // 1-5
   comment   String?  @db.Text
   imageUrls String[]
   isVisible Boolean  @default(true)
@@ -431,7 +472,6 @@ model Review {
   user    User    @relation(fields: [userId], references: [id])
   product Product @relation(fields: [productId], references: [id])
 
-  @@unique([userId, productId])
   @@map("reviews")
 }
 
@@ -445,8 +485,8 @@ model Payment {
   method        PaymentMethod
   status        PaymentStatus @default(PENDING)
   amount        Decimal       @db.Decimal(12, 0)
-  transactionId String?       // VNPay/Momo transaction ID
-  gatewayData   Json?         // Raw callback data from payment gateway
+  transactionId String? // VNPay/Momo transaction ID
+  gatewayData   Json? // Raw callback data from payment gateway
   paidAt        DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -461,11 +501,11 @@ model Payment {
 // ================================================================
 
 model Conversation {
-  id        Int       @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   userId    Int
   title     String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages Message[]
@@ -476,7 +516,7 @@ model Conversation {
 model Message {
   id             Int      @id @default(autoincrement())
   conversationId Int
-  role           String   // "user" | "assistant"
+  role           String // "user" | "assistant"
   content        String   @db.Text
   createdAt      DateTime @default(now())
 
@@ -485,10 +525,71 @@ model Message {
   @@map("messages")
 }
 
+// ================================================================
+// CUSTOMER SUPPORT CHAT
+// ================================================================
+
+model SupportConversation {
+  id              Int                       @id @default(autoincrement())
+  customerId      Int                       @unique
+  assignedAdminId Int?
+  status          SupportConversationStatus @default(OPEN)
+  lastMessageAt   DateTime?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  customer      User                @relation("SupportConversationCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  assignedAdmin User?               @relation("SupportConversationAssignee", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  messages      SupportMessage[]
+  readCursors   SupportReadCursor[]
+
+  @@index([status, lastMessageAt])
+  @@index([assignedAdminId, status])
+  @@map("support_conversations")
+}
+
+model SupportMessage {
+  id              Int                      @id @default(autoincrement())
+  conversationId  Int
+  senderId        Int
+  senderType      SupportMessageSenderType
+  clientMessageId String
+  content         String                   @db.Text
+  isRecalled      Boolean                  @default(false)
+  recalledAt      DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                @relation("SupportMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  readCursors  SupportReadCursor[] @relation("SupportReadCursorMessage")
+
+  @@unique([conversationId, senderId, clientMessageId])
+  @@index([conversationId, createdAt, id])
+  @@index([senderId, createdAt])
+  @@map("support_messages")
+}
+
+model SupportReadCursor {
+  conversationId    Int
+  userId            Int
+  lastReadMessageId Int?
+  lastReadAt        DateTime?
+  updatedAt         DateTime  @updatedAt
+
+  conversation    SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadMessage SupportMessage?     @relation("SupportReadCursorMessage", fields: [lastReadMessageId], references: [id], onDelete: SetNull)
+
+  @@id([conversationId, userId])
+  @@index([userId, lastReadAt])
+  @@map("support_read_cursors")
+}
+
 model EmbeddingLog {
   id        Int      @id @default(autoincrement())
   productId Int
-  model     String   // "text-embedding-ada-002"
+  model     String // "text-embedding-ada-002"
   syncedAt  DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -497,13 +598,13 @@ model EmbeddingLog {
 }
 
 model AiFeedback {
-  id         Int      @id @default(autoincrement())
-  userId     Int?
-  query      String
-  response   String   @db.Text
-  rating     Int?     // 1-5
-  comment    String?
-  createdAt  DateTime @default(now())
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  query     String
+  response  String   @db.Text
+  rating    Int? // 1-5
+  comment   String?
+  createdAt DateTime @default(now())
 
   @@map("ai_feedbacks")
 }
@@ -517,9 +618,9 @@ model Notification {
   userId    Int
   title     String
   body      String
-  type      String   // "ORDER_UPDATE" | "VOUCHER" | "SYSTEM"
+  type      String // "ORDER_UPDATE" | "VOUCHER" | "SYSTEM"
   isRead    Boolean  @default(false)
-  data      Json?    // Extra context (orderId, etc.)
+  data      Json? // Extra context (orderId, etc.)
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -561,7 +662,7 @@ model FinancePartner {
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
-  applications           InstallmentApplication[]
+  applications InstallmentApplication[]
 
   @@map("finance_partners")
 }
@@ -579,27 +680,85 @@ model ShowroomStore {
   @@map("showroom_stores")
 }
 
+model AppointmentSlot {
+  id          Int      @id @default(autoincrement())
+  startAt     DateTime @unique
+  endAt       DateTime
+  capacity    Int
+  bookedCount Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  appointments Appointment[]
+
+  @@map("appointment_slots")
+}
+
+model Appointment {
+  id              Int               @id @default(autoincrement())
+  appointmentCode String            @unique
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  deviceModel     String
+  deviceCondition String?
+  customerNote    String?
+  adminNote       String?
+  storeName       String
+  storeAddress    String
+  status          AppointmentStatus @default(PENDING)
+  slotId          Int
+  deletedAt       DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  slot          AppointmentSlot            @relation(fields: [slotId], references: [id])
+  statusHistory AppointmentStatusHistory[]
+
+  @@index([status, createdAt])
+  @@index([slotId])
+  @@index([deletedAt])
+  @@map("appointments")
+}
+
+model AppointmentStatusHistory {
+  id            Int                    @id @default(autoincrement())
+  appointmentId Int
+  fromStatus    AppointmentStatus?
+  toStatus      AppointmentStatus
+  action        String
+  reason        String?
+  actorId       Int?
+  actorType     StatusHistoryActorType @default(SYSTEM)
+  createdAt     DateTime               @default(now())
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([appointmentId, createdAt])
+  @@map("appointment_status_history")
+}
+
 model InstallmentApplication {
-  id                    Int                      @id @default(autoincrement())
-  applicationCode       String                   @unique // e.g. "INS-2026-0001"
-  userId                Int?
-  financePartnerId      String
-  orderId               Int?
-  productVariantId      Int?
-  productId             Int?
-  productName           String
-  productPrice          Decimal                  @db.Decimal(12, 0)
-  prepaidPercent        Int                      @default(20)
-  downPayment           Decimal                  @db.Decimal(12, 0)
-  financedAmount        Decimal                  @db.Decimal(12, 0)
-  termMonths            Int                      @default(12)
-  monthlyPayment        Decimal                  @db.Decimal(12, 0)
-  status                InstallmentStatus        @default(SUBMITTED)
-  reviewerId            Int?
-  decisionSource        DecisionSource?
-  decisionReason        String?
-  referenceCode         String?
-  isSimulated           Boolean                  @default(true)
+  id               Int               @id @default(autoincrement())
+  applicationCode  String            @unique // e.g. "INS-2026-0001"
+  userId           Int?
+  financePartnerId String
+  orderId          Int?
+  productVariantId Int?
+  productId        Int?
+  productName      String
+  productPrice     Decimal           @db.Decimal(12, 0)
+  prepaidPercent   Int               @default(20)
+  downPayment      Decimal           @db.Decimal(12, 0)
+  financedAmount   Decimal           @db.Decimal(12, 0)
+  termMonths       Int               @default(12)
+  monthlyPayment   Decimal           @db.Decimal(12, 0)
+  status           InstallmentStatus @default(SUBMITTED)
+  reviewerId       Int?
+  decisionSource   DecisionSource?
+  decisionReason   String?
+  referenceCode    String?
+  isSimulated      Boolean           @default(true)
 
   // Customer KYC Data
   fullName              String
@@ -616,7 +775,7 @@ model InstallmentApplication {
   refRelation           String?
   refName               String?
   refPhone              String?
-  deliveryMethod        String?                  @default("shop")
+  deliveryMethod        String? @default("shop")
   pickupStoreId         String?
   idCardFrontUrl        String?
   idCardBackUrl         String?
@@ -624,19 +783,37 @@ model InstallmentApplication {
   additionalInfoNotes   String?
   customerResponseNotes String?
 
-  submittedAt           DateTime                 @default(now())
-  reviewedAt            DateTime?
-  decidedAt             DateTime?
-  createdAt             DateTime                 @default(now())
-  updatedAt             DateTime                 @updatedAt
+  submittedAt DateTime  @default(now())
+  reviewedAt  DateTime?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  user                  User?                    @relation(fields: [userId], references: [id])
-  financePartner        FinancePartner           @relation(fields: [financePartnerId], references: [id])
-  order                 Order?                   @relation(fields: [orderId], references: [id])
-  reviewer              User?                    @relation("ReviewedInstallments", fields: [reviewerId], references: [id])
-  statusHistory         ApplicationStatusHistory[]
+  user           User?                      @relation(fields: [userId], references: [id])
+  financePartner FinancePartner             @relation(fields: [financePartnerId], references: [id])
+  order          Order?                     @relation(fields: [orderId], references: [id])
+  reviewer       User?                      @relation("ReviewedInstallments", fields: [reviewerId], references: [id])
+  statusHistory  ApplicationStatusHistory[]
 
   @@map("installment_applications")
+}
+
+model TradeInRequest {
+  id             Int      @id @default(autoincrement())
+  code           String   @unique
+  customerName   String
+  phone          String
+  oldDevice      String
+  desiredDevice  String
+  estimatedPrice Decimal  @db.Decimal(12, 0)
+  bonusSubsidy   Decimal  @default(0) @db.Decimal(12, 0)
+  totalDeduction Decimal  @db.Decimal(12, 0)
+  status         String   @default("WAITING_INSPECTION")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@map("trade_in_requests")
 }
 
 model ApplicationStatusHistory {
@@ -651,7 +828,7 @@ model ApplicationStatusHistory {
   metadata      Json?
   createdAt     DateTime               @default(now())
 
-  application   InstallmentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application InstallmentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@map("application_status_history")
 }

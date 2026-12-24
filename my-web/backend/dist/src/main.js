@@ -46,9 +46,11 @@ const path_1 = require("path");
 const app_module_1 = require("./app.module");
 const all_exceptions_filter_1 = require("./common/filters/all-exceptions.filter");
 const response_interceptor_1 = require("./common/interceptors/response.interceptor");
+const chat_io_adapter_1 = require("./common/adapters/chat-io.adapter");
 async function bootstrap() {
-    const app = await core_1.NestFactory.create(app_module_1.AppModule);
+    const app = await core_1.NestFactory.create(app_module_1.AppModule, { bodyParser: false });
     const configService = app.get(config_1.ConfigService);
+    app.useWebSocketAdapter(new chat_io_adapter_1.ChatIoAdapter(app, configService));
     const port = configService.get('port') ?? 3001;
     const frontendUrl = configService.get('frontendUrl') ?? 'http://localhost:3000';
     const allowedOriginsStr = configService.get('cors.allowedOrigins');
@@ -77,7 +79,7 @@ async function bootstrap() {
         origin: allowedOrigins,
         credentials: true,
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
     });
     app.use((0, cookie_parser_1.default)());
     app.useGlobalPipes(new common_1.ValidationPipe({

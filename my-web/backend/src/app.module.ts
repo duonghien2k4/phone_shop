@@ -21,6 +21,8 @@ import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { InstallmentModule } from './modules/installment/installment.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { VouchersModule } from './modules/vouchers/vouchers.module';
+import { AppointmentsModule } from './modules/appointments/appointments.module';
+import { ChatModule } from './modules/chat/chat.module';
 
 @Module({
   imports: [
@@ -48,6 +50,8 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     InstallmentModule,
     AdminModule,
     VouchersModule,
+    AppointmentsModule,
+    ChatModule,
 
     // Feature modules will be added here as they are scaffolded:
     // UserModule, ProductModule, CategoryModule,

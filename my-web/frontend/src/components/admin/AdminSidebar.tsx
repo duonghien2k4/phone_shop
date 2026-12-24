@@ -15,6 +15,8 @@ import {
   Repeat,
   ShieldAlert,
   Bot,
+  CalendarDays,
+  MessageCircle,
   LogOut,
   ChevronRight,
 } from 'lucide-react';
@@ -36,14 +38,18 @@ export type AdminTab =
   | 'finance_partners'
   | 'installment_apps'
   | 'trade_in'
+  | 'appointments'
   | 'warranty'
   // E. VẬN HÀNH
+  | 'messages'
   | 'ai_monitoring';
 
 interface AdminSidebarProps {
   currentTab: AdminTab;
   onSelectTab: (tab: AdminTab) => void;
   badgeCounts?: Partial<Record<AdminTab, number | string>>;
+  showAppointments?: boolean;
+  showMessages?: boolean;
   onLogout?: () => void;
 }
 
@@ -51,6 +57,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   currentTab,
   onSelectTab,
   badgeCounts = {},
+  showAppointments = false,
+  showMessages = false,
   onLogout,
 }) => {
   const sections = [
@@ -83,12 +91,18 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { id: 'finance_partners' as AdminTab, label: 'Đối tác trả góp', icon: Handshake },
         { id: 'installment_apps' as AdminTab, label: 'Hồ sơ trả góp', icon: FileSpreadsheet },
         { id: 'trade_in' as AdminTab, label: 'Thu cũ đổi mới', icon: Repeat },
+        ...(showAppointments
+          ? [{ id: 'appointments' as AdminTab, label: 'Lịch hẹn', icon: CalendarDays }]
+          : []),
         { id: 'warranty' as AdminTab, label: 'Bảo hành & Đổi trả', icon: ShieldAlert },
       ],
     },
     {
       group: 'E. VẬN HÀNH',
       items: [
+        ...(showMessages
+          ? [{ id: 'messages' as AdminTab, label: 'Tin nhắn', icon: MessageCircle }]
+          : []),
         { id: 'ai_monitoring' as AdminTab, label: 'Giám sát trợ lý AI', icon: Bot },
       ],
     },

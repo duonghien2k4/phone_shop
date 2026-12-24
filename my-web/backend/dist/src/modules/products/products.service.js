@@ -183,7 +183,7 @@ let ProductsService = class ProductsService {
                 : 'Bạn chỉ có thể đánh giá sau khi đã mua sản phẩm này tại Sóc Mobile.',
         };
     }
-    async createOrUpdateReview(slug, userId, data) {
+    async createReview(slug, userId, data) {
         if (data.rating < 1 || data.rating > 5) {
             throw new common_1.BadRequestException('Điểm đánh giá phải từ 1 đến 5');
         }
@@ -210,14 +210,8 @@ let ProductsService = class ProductsService {
         if (!hasPurchased) {
             throw new common_1.BadRequestException('Bạn chỉ có thể gửi đánh giá sau khi đã mua sản phẩm này tại Sóc Mobile.');
         }
-        const review = await this.prisma.review.upsert({
-            where: { userId_productId: { userId, productId: product.id } },
-            update: {
-                rating: data.rating,
-                comment: data.comment.trim(),
-                isVisible: true,
-            },
-            create: {
+        const review = await this.prisma.review.create({
+            data: {
                 userId,
                 productId: product.id,
                 rating: data.rating,

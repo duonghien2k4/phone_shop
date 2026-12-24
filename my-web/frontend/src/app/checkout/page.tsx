@@ -10,7 +10,7 @@
 
 'use client';
 
-import React, { useState, useCallback, Suspense, useMemo } from 'react';
+import React, { useState, useCallback, Suspense, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, QrCode, Banknote, Loader2, Store, Truck } from 'lucide-react';
@@ -87,6 +87,7 @@ function CheckoutForm() {
   const [showQrModal, setShowQrModal] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [generatedOrderCode, setGeneratedOrderCode] = useState(() => Math.floor(10000 + Math.random() * 90000).toString());
+  const idempotencyAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const shippingFee =
     fulfillmentMode === 'STORE_PICKUP' || itemsSubtotal >= 15000000 || itemsSubtotal === 0 ? 0 : 30000;
@@ -172,14 +173,19 @@ function CheckoutForm() {
         throw new Error('Không tìm thấy phiên đăng nhập khách hàng. Vui lòng đăng nhập lại.');
       }
 
-      const createdOrder = await ordersService.create({
+      const orderRequest = {
         variantIds: checkoutItems.map((item) => item.variantId),
         shippingFee,
         discount,
+        paymentAmount:
+          paymentMethod === 'VIETQR' || paymentMethod === 'DEPOSIT_5'
+            ? qrTransferAmount
+            : undefined,
         voucherCode: voucherCode || null,
         note: fulfillmentMode === 'STORE_PICKUP'
           ? `Hẹn đến Showroom: ${appointmentTime}`
           : 'Đơn hàng mới từ website',
+        simulateQrPayment: paymentMethod === 'VIETQR',
         paymentMethod: toOrderPaymentMethod(paymentMethod),
         shippingAddress: {
           name: fullName,
@@ -192,7 +198,32 @@ function CheckoutForm() {
           storeAddress: fulfillmentMode === 'STORE_PICKUP' ? selectedStore : undefined,
           appointmentTime: fulfillmentMode === 'STORE_PICKUP' ? appointmentTime : undefined,
         },
-      }, accessToken);
+      };
+      const fingerprint = JSON.stringify(orderRequest);
+      let attempt = idempotencyAttempt.current;
+      if (!attempt || attempt.fingerprint !== fingerprint) {
+        attempt = { fingerprint, key: crypto.randomUUID() };
+        idempotencyAttempt.current = attempt;
+      }
+
+      const createdOrder = await ordersService.create(
+        orderRequest,
+        accessToken,
+        attempt.key,
+      );
+      newOrder.paymentStatus = createdOrder.paymentStatus;
+      if (createdOrder.paymentStatus === 'PAID') {
+        newOrder.logs = [
+          ...(newOrder.logs ?? []),
+          {
+            id: 'LOG-3',
+            timestamp: new Date().toISOString(),
+            title: 'Thanh toán VietQR đã xác nhận',
+            description: 'Đã ghi nhận thanh toán trong chế độ mô phỏng.',
+            type: 'PAYMENT',
+          },
+        ];
+      }
       setGeneratedOrderCode(String(createdOrder.id).padStart(4, '0'));
       if (paymentMethod === 'STRIPE') {
         const checkout = await ordersService.createStripeCheckout(createdOrder.id, accessToken);
@@ -218,6 +249,7 @@ function CheckoutForm() {
       console.warn('Could not cache order in localStorage:', e);
     }
 
+    idempotencyAttempt.current = null;
     setIsSubmitting(false);
     setShowQrModal(false);
     setIsSuccess(true);
@@ -227,7 +259,7 @@ function CheckoutForm() {
       clearCart();
     }
     toast.success(isDeposit ? 'Đã ghi nhận đơn hàng, đang chờ xác nhận thanh toán.' : 'Đơn hàng đã được đặt thành công!');
-  }, [clearCart, removeFromCart, selectedVariantIds, generatedOrderCode, fullName, phone, address, city, paymentMethod, fulfillmentMode, selectedStore, appointmentTime, depositAmount, remainingAmount, finalTotal, shippingFee, discount, voucherCode, checkoutItems, isClerkSignedIn, getToken, internalUser]);
+  }, [clearCart, removeFromCart, selectedVariantIds, generatedOrderCode, fullName, phone, address, city, paymentMethod, fulfillmentMode, selectedStore, appointmentTime, depositAmount, remainingAmount, finalTotal, qrTransferAmount, shippingFee, discount, voucherCode, checkoutItems, isClerkSignedIn, getToken, internalUser]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

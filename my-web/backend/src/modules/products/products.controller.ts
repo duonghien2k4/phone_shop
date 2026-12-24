@@ -54,7 +54,7 @@ export class ProductsController {
     @GetUser() user: { sub: number },
     @Body() body: { rating: number; comment: string },
   ) {
-    return this.productsService.createOrUpdateReview(slug, user.sub, body);
+    return this.productsService.createReview(slug, user.sub, body);
   }
 
   // ── Admin operations ──────────────────────────────────────────────────────

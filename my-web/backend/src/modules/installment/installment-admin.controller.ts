@@ -7,10 +7,17 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { GetUser } from '../../common/decorators/get-user.decorator';
+import type { UserPayload } from '../../common/decorators/get-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
 import {
   CancelApplicationDto,
+  CreateManualInstallmentApplicationDto,
   QueryInstallmentDto,
   RecordDecisionDto,
   RequestInfoDto,
@@ -18,6 +25,8 @@ import {
 import { InstallmentService } from './installment.service';
 import * as jwt from 'jsonwebtoken';
 
+@UseGuards(ClerkAuthGuard, RolesGuard)
+@Roles('ADMIN')
 @Controller('admin/installment')
 export class InstallmentAdminController {
   constructor(private readonly installmentService: InstallmentService) {}
@@ -25,6 +34,14 @@ export class InstallmentAdminController {
   @Get('applications')
   getApplications(@Query() query: QueryInstallmentDto) {
     return this.installmentService.getAdminApplications(query);
+  }
+
+  @Post('applications/manual')
+  createManualApplication(
+    @Body() dto: CreateManualInstallmentApplicationDto,
+    @GetUser() user: UserPayload,
+  ) {
+    return this.installmentService.createManualApplication(dto, user.sub);
   }
 
   @Get('applications/:id')

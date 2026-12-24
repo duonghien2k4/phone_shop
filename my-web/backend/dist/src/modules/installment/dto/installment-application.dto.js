@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.QueryInstallmentDto = exports.CancelApplicationDto = exports.RecordDecisionDto = exports.RequestInfoDto = exports.ResubmitInstallmentDto = exports.CreateInstallmentApplicationDto = exports.VerifyInstallmentOtpDto = exports.RequestInstallmentOtpDto = void 0;
+exports.QueryInstallmentDto = exports.CancelApplicationDto = exports.RecordDecisionDto = exports.RequestInfoDto = exports.ResubmitInstallmentDto = exports.CreateManualInstallmentApplicationDto = exports.CreateInstallmentApplicationDto = exports.VerifyInstallmentOtpDto = exports.RequestInstallmentOtpDto = void 0;
 const class_validator_1 = require("class-validator");
 class RequestInstallmentOtpDto {
     email;
@@ -103,6 +103,7 @@ __decorate([
 __decorate([
     (0, class_validator_1.IsInt)(),
     (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(100),
     __metadata("design:type", Number)
 ], CreateInstallmentApplicationDto.prototype, "prepaidPercent", void 0);
 __decorate([
@@ -224,6 +225,82 @@ __decorate([
     (0, class_validator_1.IsInt)(),
     __metadata("design:type", Number)
 ], CreateInstallmentApplicationDto.prototype, "orderId", void 0);
+class CreateManualInstallmentApplicationDto {
+    financePartnerId;
+    productName;
+    productPrice;
+    prepaidPercent;
+    downPayment;
+    financedAmount;
+    termMonths;
+    monthlyPayment;
+    fullName;
+    citizenId;
+    phoneNumber;
+    email;
+}
+exports.CreateManualInstallmentApplicationDto = CreateManualInstallmentApplicationDto;
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], CreateManualInstallmentApplicationDto.prototype, "financePartnerId", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], CreateManualInstallmentApplicationDto.prototype, "productName", void 0);
+__decorate([
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(1),
+    __metadata("design:type", Number)
+], CreateManualInstallmentApplicationDto.prototype, "productPrice", void 0);
+__decorate([
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(100),
+    __metadata("design:type", Number)
+], CreateManualInstallmentApplicationDto.prototype, "prepaidPercent", void 0);
+__decorate([
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Number)
+], CreateManualInstallmentApplicationDto.prototype, "downPayment", void 0);
+__decorate([
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Number)
+], CreateManualInstallmentApplicationDto.prototype, "financedAmount", void 0);
+__decorate([
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    __metadata("design:type", Number)
+], CreateManualInstallmentApplicationDto.prototype, "termMonths", void 0);
+__decorate([
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Number)
+], CreateManualInstallmentApplicationDto.prototype, "monthlyPayment", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], CreateManualInstallmentApplicationDto.prototype, "fullName", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], CreateManualInstallmentApplicationDto.prototype, "citizenId", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], CreateManualInstallmentApplicationDto.prototype, "phoneNumber", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsEmail)(),
+    __metadata("design:type", String)
+], CreateManualInstallmentApplicationDto.prototype, "email", void 0);
 class ResubmitInstallmentDto {
     notes;
     idCardFrontUrl;

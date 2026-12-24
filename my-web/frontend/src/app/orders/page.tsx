@@ -877,13 +877,17 @@ function OrderTrackContent() {
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px' }}>
                     <span>Phí vận chuyển:</span>
-                    <span style={{ color: '#10b981', fontWeight: 700 }}>Miễn phí</span>
+                    <span style={{ color: '#10b981', fontWeight: 700 }}>
+                      {selectedOrder.shippingFee > 0
+                        ? `${selectedOrder.shippingFee.toLocaleString('vi-VN')}đ`
+                        : 'Miễn phí'}
+                    </span>
                   </div>
 
                   <div style={{ borderTop: '1px dashed var(--border-color)', paddingTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)' }}>Tổng cộng:</span>
                     <span style={{ fontSize: '1.3rem', fontWeight: 900, color: '#6d28d9' }}>
-                      {(selectedOrder.items.reduce((acc, cur) => acc + (cur.price * cur.quantity), 0) - selectedOrder.discount).toLocaleString('vi-VN')}đ
+                      {(selectedOrder.items.reduce((acc, cur) => acc + (cur.price * cur.quantity), 0) + selectedOrder.shippingFee - selectedOrder.discount).toLocaleString('vi-VN')}đ
                     </span>
                   </div>
                 </div>

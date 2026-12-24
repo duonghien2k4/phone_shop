@@ -9,6 +9,17 @@ import {
   MOCK_SHOWROOMS,
   MOCK_DEVICES,
 } from '@/data/mock-installment-flow';
+import { APP_CONFIG } from '@/constants/config';
+
+function resolveUploadedFileUrl(url: string): string {
+  if (!url) {
+    throw new Error('Upload API did not return a file URL.');
+  }
+  if (/^(?:https?:|data:|blob:)/i.test(url)) {
+    return url;
+  }
+  return new URL(url, APP_CONFIG.API_BASE_URL).toString();
+}
 
 export interface InstallmentHistoryItem {
   id: number;
@@ -155,17 +166,19 @@ export const installmentService = {
   uploadFile: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
     formData.append('file', file);
-    return api.post<{ url: string }>('/installment/upload', formData, {
+    const result = await api.post<{ url: string }>('/installment/upload', formData, {
       skipAuth: true,
     });
+    return { url: resolveUploadedFileUrl(result.url) };
   },
 
   uploadBase64: async (base64: string, prefix?: string): Promise<{ url: string }> => {
-    return api.post<{ url: string }>(
+    const result = await api.post<{ url: string }>(
       '/installment/upload',
       { base64, prefix },
       { skipAuth: true },
     );
+    return { url: resolveUploadedFileUrl(result.url) };
   },
 
   sendOtp: async (email: string): Promise<InstallmentOtpChallenge> => {

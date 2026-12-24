@@ -264,7 +264,7 @@ export declare class ProductsService {
         canReview: boolean;
         reason: string | null;
     }>;
-    createOrUpdateReview(slug: string, userId: number, data: {
+    createReview(slug: string, userId: number, data: {
         rating: number;
         comment: string;
     }): Promise<{

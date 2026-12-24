@@ -136,7 +136,7 @@ export default function VietQrModal({
         </div>
 
         <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textAlign: 'center', lineHeight: '1.4' }}>
-          Vui lòng hoàn tất chuyển khoản trước khi nhấn xác nhận. Hệ thống sẽ kiểm tra đối soát giao dịch và gửi cập nhật qua đơn hàng của bạn.
+          Vui lòng chỉ xác nhận sau khi đã chuyển khoản. Ở môi trường mô phỏng, hệ thống sẽ ghi nhận thanh toán khi bạn xác nhận.
         </div>
       </div>
     </div>

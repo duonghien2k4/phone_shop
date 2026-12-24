@@ -74,11 +74,7 @@ export interface ProductApiItem {
       status?: string | null;
     } | null;
   }> | null;
-  specs?: {
-    screen?: string | null;
-    chip?: string | null;
-    ram?: string | null;
-  } | null;
+  specs?: Record<string, string | number | null | undefined> | null;
 }
 
 const toNumber = (value: number | string | null | undefined, fallback = 0): number => {
@@ -99,6 +95,12 @@ export const normalizeProduct = (item: ProductApiItem): MockProduct => {
   const discount = item.salePrice && item.basePrice
     ? Math.max(0, Math.round(((toNumber(item.basePrice) - toNumber(item.salePrice)) / toNumber(item.basePrice)) * 100))
     : 0;
+  const productSpecs = Object.fromEntries(
+    Object.entries(item.specs ?? {}).flatMap(([key, value]) => {
+      if (typeof value !== 'string' && typeof value !== 'number') return [];
+      return [[key, String(value)]];
+    }),
+  );
 
   return {
     id: Number(item.id),
@@ -130,9 +132,10 @@ export const normalizeProduct = (item: ProductApiItem): MockProduct => {
     installment: item.installment ?? true,
     fastDelivery: item.fastDelivery ?? true,
     specs: {
-      screen: item.specs?.screen || '',
-      chip: item.specs?.chip || '',
-      ram: item.specs?.ram || '',
+      ...productSpecs,
+      screen: productSpecs.screen || '',
+      chip: productSpecs.chip || '',
+      ram: productSpecs.ram || '',
     },
     variants: (item.variants && item.variants.length > 0
       ? item.variants
@@ -176,32 +179,42 @@ export const normalizeProduct = (item: ProductApiItem): MockProduct => {
 
 const fallbackProducts = (): MockProduct[] => FEATURED_PRODUCTS;
 
+const fetchProducts = async (query: ProductQuery): Promise<MockProduct[]> => {
+  const params = new URLSearchParams();
+  if (query.search) params.set('search', query.search);
+  if (query.brand) params.set('brand', query.brand);
+  if (query.category) params.set('category', query.category);
+  if (query.page) params.set('page', String(query.page));
+  if (query.limit) params.set('limit', String(query.limit));
+
+  const response = await api.get<{ items?: ProductApiItem[]; data?: ProductApiItem[] }>(
+    `/products${params.toString() ? `?${params.toString()}` : ''}`,
+    { skipAuth: true },
+  );
+  if (!Array.isArray(response?.items) && !Array.isArray(response?.data)) {
+    throw new Error('Invalid product list response');
+  }
+  const list = Array.isArray(response?.items)
+    ? response.items
+    : Array.isArray(response?.data)
+      ? response.data
+      : [];
+  return list.map(normalizeProduct);
+};
+
 export const productService = {
   getProducts: async (query: ProductQuery = {}): Promise<MockProduct[]> => {
     try {
-      const params = new URLSearchParams();
-      if (query.search) params.set('search', query.search);
-      if (query.brand) params.set('brand', query.brand);
-      if (query.category) params.set('category', query.category);
-      if (query.page) params.set('page', String(query.page));
-      if (query.limit) params.set('limit', String(query.limit));
-
-      const response = await api.get<{ items?: ProductApiItem[]; data?: ProductApiItem[] }>(`/products${params.toString() ? `?${params.toString()}` : ''}`, {
-        skipAuth: true,
-      });
-
-      const list = Array.isArray(response?.items)
-        ? response.items
-        : Array.isArray(response?.data)
-          ? response.data
-          : [];
-
+      const list = await fetchProducts(query);
       if (!list.length) return fallbackProducts();
-      return list.map(normalizeProduct);
+      return list;
     } catch {
       return fallbackProducts();
     }
   },
+
+  getProductsFromApi: (query: ProductQuery = {}): Promise<MockProduct[]> =>
+    fetchProducts(query),
 
   getProductBySlug: async (slug: string): Promise<MockProduct | null> => {
     try {

@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  ParseIntPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { GetUser } from '../../common/decorators/get-user.decorator';
 import type { UserPayload } from '../../common/decorators/get-user.decorator';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
@@ -24,8 +34,18 @@ export class OrdersController {
   }
 
   @Post()
-  createOrder(@GetUser() user: UserPayload, @Body() dto: CreateOrderDto) {
-    return this.ordersService.createOrder(user.sub, dto);
+  createOrder(
+    @GetUser() user: UserPayload,
+    @Body() dto: CreateOrderDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    const key = idempotencyKey?.trim();
+    if (!key || key.length > 128) {
+      throw new BadRequestException(
+        'Header Idempotency-Key là bắt buộc và tối đa 128 ký tự',
+      );
+    }
+    return this.ordersService.createOrder(user.sub, dto, key);
   }
 
   @Post(':id/stripe-checkout')

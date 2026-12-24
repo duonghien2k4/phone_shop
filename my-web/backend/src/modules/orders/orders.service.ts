@@ -1,15 +1,18 @@
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { Prisma } from '@prisma/client';
+import { OrderSource, OrderStatus, PaymentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import Stripe from 'stripe';
+import { CreateStoreOrderDto } from './dto/create-store-order.dto';
 
 const customerOrderItemSelect = {
   id: true,
@@ -25,6 +28,25 @@ const customerOrderItemSelect = {
   total: true,
   createdAt: true,
 } satisfies Prisma.OrderItemSelect;
+
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stableSerialize).join(',')}]`;
+  }
+
+  const record = value as Record<string, unknown>;
+  const entries = Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort()
+    .map(
+      (key) =>
+        `${JSON.stringify(key)}:${stableSerialize(record[key])}`,
+    );
+  return `{${entries.join(',')}}`;
+}
 
 export interface OrderItemPayload {
   productId: number;
@@ -193,8 +215,164 @@ export class OrdersService {
     return order;
   }
 
-  async createOrder(userId: number, dto: CreateOrderDto) {
+  async createStoreOrder(userId: number, dto: CreateStoreOrderDto) {
+    if (!dto.items?.length) {
+      throw new BadRequestException('Đơn hàng phải có ít nhất một sản phẩm');
+    }
+
+    const quantities = new Map<number, number>();
+    for (const item of dto.items) {
+      quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + item.quantity);
+    }
+
+    return this.prisma.$transaction(async (transaction) => {
+      const orderItems: Array<{
+        productId: number;
+        variantId: number;
+        productName: string;
+        color: string;
+        storage: string;
+        imageUrl: string | null;
+        quantity: number;
+        unitPrice: Prisma.Decimal;
+        unitCostSnapshot: Prisma.Decimal | null;
+        total: Prisma.Decimal;
+      }> = [];
+
+      let subtotal = 0;
+      for (const [variantId, quantity] of quantities) {
+        const variant = await transaction.productVariant.findUnique({
+          where: { id: variantId },
+          include: { product: true, inventory: true },
+        });
+        if (!variant) {
+          throw new NotFoundException(`Không tìm thấy biến thể sản phẩm ${variantId}`);
+        }
+        const available = (variant.inventory?.stock ?? 0) - (variant.inventory?.reserved ?? 0);
+        if (available < quantity) {
+          throw new BadRequestException(
+            `Sản phẩm "${variant.product.name}" không đủ số lượng trong kho`,
+          );
+        }
+
+        const updated = await transaction.$executeRaw`
+          UPDATE "inventories"
+          SET
+            "stock" = "stock" - ${quantity},
+            "status" = CASE
+              WHEN "stock" - ${quantity} - "reserved" <= 0 THEN 'OUT_OF_STOCK'::"StockStatus"
+              WHEN "stock" - ${quantity} - "reserved" <= 5 THEN 'LOW_STOCK'::"StockStatus"
+              ELSE 'IN_STOCK'::"StockStatus"
+            END,
+            "updatedAt" = CURRENT_TIMESTAMP
+          WHERE "variantId" = ${variantId}
+            AND "stock" - "reserved" >= ${quantity}
+        `;
+        if (updated === 0) {
+          throw new ConflictException('Số lượng kho vừa thay đổi, vui lòng thử lại');
+        }
+
+        const unitPrice = Number(variant.price);
+        const unitCost = variant.purchasePrice ? Number(variant.purchasePrice) : null;
+        subtotal += unitPrice * quantity;
+        orderItems.push({
+          productId: variant.productId,
+          variantId,
+          productName: variant.product.name,
+          color: variant.color,
+          storage: variant.storage,
+          imageUrl: variant.imageUrl,
+          quantity,
+          unitPrice: new Prisma.Decimal(unitPrice),
+          unitCostSnapshot: unitCost === null ? null : new Prisma.Decimal(unitCost),
+          total: new Prisma.Decimal(unitPrice * quantity),
+        });
+      }
+
+      const discount = Math.min(dto.discount ?? 0, subtotal);
+      const total = subtotal - discount;
+      const order = await transaction.order.create({
+        data: {
+          createdById: userId,
+          source: OrderSource.STORE,
+          customerName: dto.customerName.trim(),
+          customerPhone: dto.customerPhone.trim(),
+          customerEmail: dto.customerEmail?.trim() || null,
+          status: OrderStatus.CONFIRMED,
+          inventoryAllocationStatus: 'COMMITTED',
+          subtotal: new Prisma.Decimal(subtotal),
+          shippingFee: new Prisma.Decimal(0),
+          discount: new Prisma.Decimal(discount),
+          total: new Prisma.Decimal(total),
+          shippingAddress: {
+            name: dto.customerName.trim(),
+            phone: dto.customerPhone.trim(),
+            address: 'Mua trực tiếp tại cửa hàng',
+            city: '',
+          },
+          note: dto.note?.trim() || null,
+          paymentMethod: dto.paymentMethod,
+          paymentStatus: dto.paymentStatus,
+          items: { create: orderItems },
+          payment:
+            dto.paymentStatus === PaymentStatus.PAID
+              ? {
+                  create: {
+                    method: dto.paymentMethod,
+                    status: PaymentStatus.PAID,
+                    amount: new Prisma.Decimal(total),
+                    paidAt: new Date(),
+                  },
+                }
+              : undefined,
+        },
+        include: {
+          items: true,
+          payment: true,
+        },
+      });
+
+      return order;
+    });
+  }
+
+  async createOrder(
+    userId: number,
+    dto: CreateOrderDto,
+    idempotencyKey?: string,
+  ) {
+    const qrSimulationEnabled =
+      this.configService.get<boolean>('qrPaymentSimulation') === true;
+    const idempotencyRequestHash = idempotencyKey
+      ? createHash('sha256').update(stableSerialize(dto)).digest('hex')
+      : undefined;
+    let replayedRequest = false;
+
     const order = await this.prisma.$transaction(async (transaction) => {
+      if (idempotencyKey && idempotencyRequestHash) {
+        const lockKey = `${userId}:${idempotencyKey}`;
+        await transaction.$queryRaw`
+          SELECT 1
+          FROM (
+            SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+          ) AS checkout_lock
+        `;
+
+        const existingOrder = await transaction.order.findFirst({
+          where: { userId, idempotencyKey },
+          include: { items: { select: customerOrderItemSelect } },
+        });
+        if (existingOrder) {
+          if (existingOrder.idempotencyRequestHash !== idempotencyRequestHash) {
+            throw new ConflictException(
+              'Idempotency-Key đã được dùng cho một yêu cầu khác',
+            );
+          }
+          replayedRequest = true;
+          return existingOrder;
+        }
+      }
+
       const cart = await transaction.cart.findUnique({
         where: { userId },
         include: {
@@ -322,6 +500,13 @@ export class OrdersService {
       }
 
       const total = subtotal + shippingFee - discount;
+      const paymentAmount = dto.paymentAmount ?? total;
+      const isFullBankTransfer =
+        dto.paymentMethod === 'BANK_TRANSFER' && paymentAmount === total;
+      const simulateQrPayment =
+        qrSimulationEnabled &&
+        dto.simulateQrPayment === true &&
+        isFullBankTransfer;
 
       if (total < 0) {
         throw new BadRequestException(
@@ -332,6 +517,9 @@ export class OrdersService {
       const order = await transaction.order.create({
         data: {
           userId,
+          ...(idempotencyKey && idempotencyRequestHash
+            ? { idempotencyKey, idempotencyRequestHash }
+            : {}),
           status: 'PENDING',
           inventoryAllocationStatus: 'RESERVED',
           subtotal: subtotal.toString(),
@@ -342,7 +530,20 @@ export class OrdersService {
           shippingAddress: dto.shippingAddress as any,
           note: dto.note,
           paymentMethod: dto.paymentMethod,
-          paymentStatus: 'PENDING',
+          paymentStatus: simulateQrPayment ? 'PAID' : 'PENDING',
+          payment: isFullBankTransfer
+            ? {
+                create: {
+                  method: 'BANK_TRANSFER',
+                  status: simulateQrPayment ? 'PAID' : 'PENDING',
+                  amount: paymentAmount.toString(),
+                  paidAt: simulateQrPayment ? new Date() : undefined,
+                  gatewayData: simulateQrPayment
+                    ? { simulation: true }
+                    : undefined,
+                },
+              }
+            : undefined,
           items: {
             create: targetItems.map((item) => {
               const unitPrice = Number(item.variant.price);
@@ -376,6 +577,8 @@ export class OrdersService {
 
       return order;
     });
+
+    if (replayedRequest) return order;
 
     try {
       const user = await this.prisma.user.findUnique({

@@ -1,9 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
 import {
   Smartphone,
-  SlidersHorizontal,
   ArrowRight,
   ShieldCheck,
   Check,
@@ -17,14 +15,12 @@ import {
   Truck,
   CreditCard,
   BadgeCheck,
-  ArrowLeftRight,
 } from 'lucide-react';
 import { useInstallmentFlowStore } from '@/store/useInstallmentFlowStore';
 import {
   MOCK_FINANCE_PARTNERS,
   formatVND,
 } from '@/data/mock-installment-flow';
-import DeviceSelectionModal from './DeviceSelectionModal';
 
 const PREPAY_OPTIONS = [0, 10, 20, 30, 50];
 const TENURE_OPTIONS = [3, 6, 9, 12];
@@ -32,7 +28,6 @@ const TENURE_OPTIONS = [3, 6, 9, 12];
 export default function Step1ChoosePackage() {
   const {
     selectedDevice,
-    setSelectedDevice,
     prepaidPercent,
     setPrepaidPercent,
     tenureMonths,
@@ -50,20 +45,11 @@ export default function Step1ChoosePackage() {
     nextStep,
   } = useInstallmentFlowStore();
 
-  const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
   const calculation = getCalculation();
   const partner = getSelectedPartner();
 
   return (
     <div className="space-y-8">
-      {/* Device Selection Modal */}
-      <DeviceSelectionModal
-        isOpen={isDeviceModalOpen}
-        onClose={() => setIsDeviceModalOpen(false)}
-        selectedDevice={selectedDevice}
-        onSelectDevice={setSelectedDevice}
-      />
-
       {/* Main Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* ================= LEFT COLUMN: FORM & SELECTIONS (8 cols) ================= */}
@@ -101,24 +87,6 @@ export default function Step1ChoosePackage() {
               </div>
             </div>
 
-            <div className="flex sm:flex-col gap-2 w-full sm:w-auto shrink-0 justify-end">
-              <button
-                type="button"
-                onClick={() => setIsDeviceModalOpen(true)}
-                className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl border border-[#c4c5d9] text-[#131b2e] font-bold text-xs hover:bg-[#eaedff] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <SlidersHorizontal className="size-3.5" />
-                Đổi màu / bộ nhớ
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsDeviceModalOpen(true)}
-                className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-[#eaedff] text-[#143de7] font-bold text-xs hover:bg-[#dae2fd] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <ArrowLeftRight className="size-3.5" />
-                Đổi sản phẩm
-              </button>
-            </div>
           </div>
 
           {/* 2. TAB LỰA CHỌN HÌNH THỨC TRẢ GÓP */}

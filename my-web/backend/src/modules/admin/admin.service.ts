@@ -9,8 +9,10 @@ import {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  Prisma,
   StockStatus,
 } from '@prisma/client';
+import { randomInt } from 'node:crypto';
 
 @Injectable()
 export class AdminService {
@@ -45,18 +47,14 @@ export class AdminService {
       where: { status: StockStatus.IN_STOCK },
     });
 
-    const revenueAggregate = await this.prisma.order.aggregate({
-      where: { paymentStatus: PaymentStatus.PAID },
-      _sum: { total: true },
-    });
-    const totalRevenue = Number(revenueAggregate._sum.total ?? 0);
-
     // Recent 5 orders
     const recentOrders = await this.prisma.order.findMany({
       take: 5,
       orderBy: { createdAt: 'desc' },
       include: {
-        user: { select: { email: true, profile: { select: { fullName: true } } } },
+        user: {
+          select: { email: true, profile: { select: { fullName: true } } },
+        },
         items: true,
       },
     });
@@ -101,13 +99,57 @@ export class AdminService {
         },
       },
     });
+    const paidOrders = await this.prisma.order.findMany({
+      where: {
+        OR: [
+          { payment: { is: { status: PaymentStatus.PAID } } },
+          {
+            payment: { is: null },
+            paymentStatus: PaymentStatus.PAID,
+          },
+        ],
+      },
+      select: {
+        createdAt: true,
+        updatedAt: true,
+        total: true,
+        subtotal: true,
+        discount: true,
+        paymentMethod: true,
+        payment: {
+          select: {
+            amount: true,
+            paidAt: true,
+          },
+        },
+        items: {
+          select: {
+            quantity: true,
+            unitCostSnapshot: true,
+            variant: {
+              select: {
+                purchasePrice: true,
+              },
+            },
+          },
+        },
+      },
+    });
     const monthlyData = Array.from({ length: 12 }, (_, monthIndex) => ({
       month: `Th ${monthIndex + 1}`,
       revenue: 0,
       grossProfit: 0,
       orders: 0,
+      paidOrders: 0,
     }));
-    const paymentMethods = new Map<string, { revenue: number; orders: number }>();
+    const paymentMethods = new Map<
+      string,
+      { revenue: number; orders: number }
+    >();
+    const totalRevenue = paidOrders.reduce(
+      (sum, order) => sum + Number(order.payment?.amount ?? order.total),
+      0,
+    );
     let yearToDateRevenue = 0;
     let yearToDateGrossProfit = 0;
     let yearToDateCostedProductRevenue = 0;
@@ -118,48 +160,54 @@ export class AdminService {
     for (const order of yearlyOrders) {
       const month = monthlyData[order.createdAt.getUTCMonth()];
       month.orders += 1;
-      if (order.paymentStatus === PaymentStatus.PAID) {
-        const revenue = Number(order.total);
-        month.revenue += revenue;
-        yearToDateRevenue += revenue;
-        yearToDatePaidOrders += 1;
+    }
 
-        const paymentMethod = paymentMethods.get(order.paymentMethod) ?? {
-          revenue: 0,
-          orders: 0,
-        };
-        paymentMethod.revenue += revenue;
-        paymentMethod.orders += 1;
-        paymentMethods.set(order.paymentMethod, paymentMethod);
+    for (const order of paidOrders) {
+      const paidAt = order.payment?.paidAt ?? order.updatedAt ?? order.createdAt;
+      if (paidAt < yearStart || paidAt >= nextYearStart) continue;
 
-        const hasCurrentCostFallback =
-          order.items.length > 0 &&
-          order.items.every(
-            (item) =>
-              (item.unitCostSnapshot !== null &&
-                item.unitCostSnapshot !== undefined) ||
-              (item.variant?.purchasePrice !== null &&
-                item.variant?.purchasePrice !== undefined),
-          );
-        if (!hasCurrentCostFallback) {
-          yearToDatePaidOrdersMissingCost += 1;
-          continue;
-        }
+      const month = monthlyData[paidAt.getUTCMonth()];
+      const revenue = Number(order.payment?.amount ?? order.total);
+      month.revenue += revenue;
+      month.paidOrders += 1;
+      yearToDateRevenue += revenue;
+      yearToDatePaidOrders += 1;
 
-        const productRevenue = Number(order.subtotal) - Number(order.discount);
-        const cost = order.items.reduce(
-          (sum, item) =>
-            sum +
-            Number(item.unitCostSnapshot ?? item.variant?.purchasePrice ?? 0) *
-              item.quantity,
-          0,
+      const paymentMethod = paymentMethods.get(order.paymentMethod) ?? {
+        revenue: 0,
+        orders: 0,
+      };
+      paymentMethod.revenue += revenue;
+      paymentMethod.orders += 1;
+      paymentMethods.set(order.paymentMethod, paymentMethod);
+
+      const hasCurrentCostFallback =
+        order.items.length > 0 &&
+        order.items.every(
+          (item) =>
+            (item.unitCostSnapshot !== null &&
+              item.unitCostSnapshot !== undefined) ||
+            (item.variant?.purchasePrice !== null &&
+              item.variant?.purchasePrice !== undefined),
         );
-        const grossProfit = productRevenue - cost;
-        month.grossProfit += grossProfit;
-        yearToDateGrossProfit += grossProfit;
-        yearToDateCostedProductRevenue += productRevenue;
-        yearToDatePaidOrdersWithCost += 1;
+      if (!hasCurrentCostFallback) {
+        yearToDatePaidOrdersMissingCost += 1;
+        continue;
       }
+
+      const productRevenue = Number(order.subtotal) - Number(order.discount);
+      const cost = order.items.reduce(
+        (sum, item) =>
+          sum +
+          Number(item.unitCostSnapshot ?? item.variant?.purchasePrice ?? 0) *
+            item.quantity,
+        0,
+      );
+      const grossProfit = productRevenue - cost;
+      month.grossProfit += grossProfit;
+      yearToDateGrossProfit += grossProfit;
+      yearToDateCostedProductRevenue += productRevenue;
+      yearToDatePaidOrdersWithCost += 1;
     }
 
     return {
@@ -196,7 +244,13 @@ export class AdminService {
 
   // B. KINH DOANH
   // 1. Products & Variants
-  async getProducts(page = 1, limit = 10, search = '', categoryId?: number, brandId?: number) {
+  async getProducts(
+    page = 1,
+    limit = 10,
+    search = '',
+    categoryId?: number,
+    brandId?: number,
+  ) {
     const skip = (page - 1) * limit;
     const where: any = {};
 
@@ -239,7 +293,12 @@ export class AdminService {
   }
 
   async createProduct(data: any) {
-    const slug = data.slug || data.name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+    const slug =
+      data.slug ||
+      data.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '-')
+        .replace(/-+/g, '-');
     return this.prisma.product.create({
       data: {
         name: data.name,
@@ -266,14 +325,16 @@ export class AdminService {
             }
           : undefined,
         variants: {
-          create: (data.variants || [
-            {
-              storage: '128GB',
-              color: 'Tiêu chuẩn',
-              price: data.salePrice || data.basePrice,
-              purchasePrice: data.purchasePrice,
-            },
-          ]).map((v: any) => ({
+          create: (
+            data.variants || [
+              {
+                storage: '128GB',
+                color: 'Tiêu chuẩn',
+                price: data.salePrice || data.basePrice,
+                purchasePrice: data.purchasePrice,
+              },
+            ]
+          ).map((v: any) => ({
             storage: v.storage,
             color: v.color || 'Tiêu chuẩn',
             ram: v.ram,
@@ -313,7 +374,9 @@ export class AdminService {
     if (data.brandId !== undefined) updateData.brandId = data.brandId;
     if (data.categoryId !== undefined) updateData.categoryId = data.categoryId;
     if (data.image !== undefined) updateData.image = data.image;
-    if (data.description !== undefined) updateData.description = data.description;
+    if (data.description !== undefined)
+      updateData.description = data.description;
+    if (data.specs !== undefined) updateData.specs = data.specs;
     if (data.badge !== undefined) updateData.badge = data.badge;
     if (data.badgeType !== undefined) updateData.badgeType = data.badgeType;
     if (data.isFeatured !== undefined) updateData.isFeatured = data.isFeatured;
@@ -350,7 +413,9 @@ export class AdminService {
   }
 
   async createVariant(productId: number, data: any) {
-    const sku = data.sku || `SOC-${productId}-${data.storage}-${Date.now().toString().slice(-4)}`;
+    const sku =
+      data.sku ||
+      `SOC-${productId}-${data.storage}-${Date.now().toString().slice(-4)}`;
     const stock = data.stock ?? 50;
     return this.prisma.productVariant.create({
       data: {
@@ -477,7 +542,10 @@ export class AdminService {
   }
 
   async createBrand(data: any) {
-    const slug = data.name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+    const slug = data.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .replace(/-+/g, '-');
     return this.prisma.brand.create({
       data: {
         name: data.name,
@@ -508,7 +576,10 @@ export class AdminService {
   }
 
   async createCategory(data: any) {
-    const slug = data.name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+    const slug = data.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .replace(/-+/g, '-');
     return this.prisma.category.create({
       data: {
         name: data.name,
@@ -557,7 +628,9 @@ export class AdminService {
         include: {
           variant: {
             include: {
-              product: { select: { id: true, name: true, image: true, brand: true } },
+              product: {
+                select: { id: true, name: true, image: true, brand: true },
+              },
             },
           },
         },
@@ -599,7 +672,8 @@ export class AdminService {
         where: { id },
         select: { id: true },
       });
-      if (!inventory) throw new NotFoundException('Không tìm thấy SKU trong kho');
+      if (!inventory)
+        throw new NotFoundException('Không tìm thấy SKU trong kho');
       throw new BadRequestException(
         'Tồn kho thực tế không thể thấp hơn số lượng đang giữ đơn',
       );
@@ -628,7 +702,9 @@ export class AdminService {
         !Number.isFinite(unitCost) ||
         unitCost < 0
       ) {
-        throw new BadRequestException('Variant, số lượng và giá vốn nhập không hợp lệ');
+        throw new BadRequestException(
+          'Variant, số lượng và giá vốn nhập không hợp lệ',
+        );
       }
       const current = itemMap.get(variantId);
       itemMap.set(variantId, {
@@ -648,8 +724,12 @@ export class AdminService {
 
       const receipt = await transaction.stockReceipt.create({
         data: {
-          supplier: typeof data.supplier === 'string' ? data.supplier.trim() || null : null,
-          billImageUrl: typeof data.billImageUrl === 'string' ? data.billImageUrl : null,
+          supplier:
+            typeof data.supplier === 'string'
+              ? data.supplier.trim() || null
+              : null,
+          billImageUrl:
+            typeof data.billImageUrl === 'string' ? data.billImageUrl : null,
           ocrText: typeof data.ocrText === 'string' ? data.ocrText : null,
           items: {
             create: [...itemMap.entries()].map(([variantId, item]) => ({
@@ -668,7 +748,9 @@ export class AdminService {
           select: { stock: true, reserved: true },
         });
         if (!inventory) {
-          throw new BadRequestException(`Variant ${variantId} chưa có bản ghi tồn kho`);
+          throw new BadRequestException(
+            `Variant ${variantId} chưa có bản ghi tồn kho`,
+          );
         }
         const stock = inventory.stock + item.quantity;
         const availableStock = stock - inventory.reserved;
@@ -697,7 +779,7 @@ export class AdminService {
   // 4. Đơn hàng
   async getOrders(page = 1, limit = 10, search = '', status = '') {
     const skip = (page - 1) * limit;
-    const where: any = {};
+    const where: Prisma.OrderWhereInput = {};
 
     if (status) {
       where.status = status as OrderStatus;
@@ -706,6 +788,9 @@ export class AdminService {
     if (search) {
       where.OR = [
         { voucherCode: { contains: search, mode: 'insensitive' } },
+        { customerName: { contains: search, mode: 'insensitive' } },
+        { customerPhone: { contains: search, mode: 'insensitive' } },
+        { customerEmail: { contains: search, mode: 'insensitive' } },
         { user: { email: { contains: search, mode: 'insensitive' } } },
       ];
     }
@@ -777,13 +862,19 @@ export class AdminService {
         nextStatus === OrderStatus.REFUNDED;
       let allocationStatus = currentOrder.inventoryAllocationStatus;
 
-      if (entersFulfillment && allocationStatus === InventoryAllocationStatus.RELEASED) {
+      if (
+        entersFulfillment &&
+        allocationStatus === InventoryAllocationStatus.RELEASED
+      ) {
         throw new BadRequestException(
           'Đơn đã hủy giữ hàng nên không thể tiếp tục xử lý',
         );
       }
 
-      if (entersFulfillment && allocationStatus === InventoryAllocationStatus.RESERVED) {
+      if (
+        entersFulfillment &&
+        allocationStatus === InventoryAllocationStatus.RESERVED
+      ) {
         for (const item of currentOrder.items) {
           const updated = await transaction.$executeRaw`
             UPDATE "inventories"
@@ -867,14 +958,22 @@ export class AdminService {
         include: { payment: true },
       });
 
-      if (paymentStatus && updatedOrder.payment) {
-        await transaction.payment.update({
+      if (paymentStatus) {
+        const updatedPayment = await transaction.payment.upsert({
           where: { orderId: id },
-          data: {
+          update: {
             status: paymentStatus as PaymentStatus,
-            paidAt: paymentStatus === 'PAID' ? new Date() : undefined,
+            paidAt: paymentStatus === 'PAID' ? new Date() : null,
+          },
+          create: {
+            orderId: id,
+            method: updatedOrder.paymentMethod,
+            status: paymentStatus as PaymentStatus,
+            amount: updatedOrder.total,
+            paidAt: paymentStatus === 'PAID' ? new Date() : null,
           },
         });
+        return { ...updatedOrder, payment: updatedPayment };
       }
 
       return updatedOrder;
@@ -898,7 +997,12 @@ export class AdminService {
         include: {
           order: {
             include: {
-              user: { select: { email: true, profile: { select: { fullName: true, avatarUrl: true } } } },
+              user: {
+                select: {
+                  email: true,
+                  profile: { select: { fullName: true, avatarUrl: true } },
+                },
+              },
             },
           },
         },
@@ -989,14 +1093,20 @@ export class AdminService {
   async updateVoucher(id: number, data: any) {
     const updateData: any = {};
     if (data.code !== undefined) updateData.code = data.code.toUpperCase();
-    if (data.description !== undefined) updateData.description = data.description;
-    if (data.discountType !== undefined) updateData.discountType = data.discountType;
-    if (data.discountValue !== undefined) updateData.discountValue = data.discountValue;
-    if (data.minOrderValue !== undefined) updateData.minOrderValue = data.minOrderValue;
-    if (data.maxDiscount !== undefined) updateData.maxDiscount = data.maxDiscount;
+    if (data.description !== undefined)
+      updateData.description = data.description;
+    if (data.discountType !== undefined)
+      updateData.discountType = data.discountType;
+    if (data.discountValue !== undefined)
+      updateData.discountValue = data.discountValue;
+    if (data.minOrderValue !== undefined)
+      updateData.minOrderValue = data.minOrderValue;
+    if (data.maxDiscount !== undefined)
+      updateData.maxDiscount = data.maxDiscount;
     if (data.usageLimit !== undefined) updateData.usageLimit = data.usageLimit;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
-    if (data.expiresAt !== undefined) updateData.expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+    if (data.expiresAt !== undefined)
+      updateData.expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
 
     return this.prisma.voucher.update({
       where: { id },
@@ -1022,7 +1132,12 @@ export class AdminService {
         orderBy: { createdAt: 'desc' },
         include: {
           product: { select: { id: true, name: true, image: true } },
-          user: { select: { email: true, profile: { select: { fullName: true, avatarUrl: true } } } },
+          user: {
+            select: {
+              email: true,
+              profile: { select: { fullName: true, avatarUrl: true } },
+            },
+          },
         },
       }),
       this.prisma.review.count({ where }),
@@ -1142,11 +1257,15 @@ export class AdminService {
 
   getInstallmentApplications(status = '') {
     if (!status) return AdminService.installmentApplications;
-    return AdminService.installmentApplications.filter((item) => item.status === status);
+    return AdminService.installmentApplications.filter(
+      (item) => item.status === status,
+    );
   }
 
   updateInstallmentStatus(id: string, status: string, note?: string) {
-    const item = AdminService.installmentApplications.find((app) => app.id === id);
+    const item = AdminService.installmentApplications.find(
+      (app) => app.id === id,
+    );
     if (!item) throw new NotFoundException('Không tìm thấy hồ sơ trả góp');
     item.status = status;
     if (note) item.note = note;
@@ -1193,21 +1312,118 @@ export class AdminService {
     },
   ];
 
-  getTradeInRequests(status = '') {
-    if (!status) return AdminService.tradeInRequests;
-    return AdminService.tradeInRequests.filter((item) => item.status === status);
+  async getTradeInRequests(status = '') {
+    const savedRequests = await this.prisma.tradeInRequest.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+    const requests = [
+      ...AdminService.tradeInRequests,
+      ...savedRequests.map((request) => ({
+        ...request,
+        id: request.code,
+        estimatedPrice: Number(request.estimatedPrice),
+        bonusSubsidy: Number(request.bonusSubsidy),
+        totalDeduction: Number(request.totalDeduction),
+      })),
+    ].sort(
+      (first, second) =>
+        new Date(second.createdAt).getTime() -
+        new Date(first.createdAt).getTime(),
+    );
+    return status
+      ? requests.filter((request) => request.status === status)
+      : requests;
   }
 
-  updateTradeInRequest(id: string, status: string, estimatedPrice?: number, note?: string) {
-    const req = AdminService.tradeInRequests.find((r) => r.id === id);
-    if (!req) throw new NotFoundException('Không tìm thấy yêu cầu thu cũ');
-    req.status = status;
-    if (estimatedPrice !== undefined) {
-      req.estimatedPrice = estimatedPrice;
-      req.totalDeduction = estimatedPrice + (req.bonusSubsidy || 0);
+  async createTradeInRequest(data: {
+    customerName: string;
+    phone: string;
+    oldDevice: string;
+    desiredDevice: string;
+    estimatedPrice: number;
+    bonusSubsidy?: number;
+  }) {
+    const customerName = data.customerName?.trim();
+    const phone = data.phone?.trim();
+    const oldDevice = data.oldDevice?.trim();
+    const desiredDevice = data.desiredDevice?.trim();
+    const estimatedPrice = Number(data.estimatedPrice);
+    const bonusSubsidy = Number(data.bonusSubsidy ?? 0);
+
+    if (!customerName || !phone || !oldDevice || !desiredDevice) {
+      throw new BadRequestException('Vui lòng nhập đầy đủ thông tin khách hàng và thiết bị');
     }
-    if (note) req.note = note;
-    return req;
+    if (
+      !Number.isFinite(estimatedPrice) ||
+      estimatedPrice < 0 ||
+      !Number.isFinite(bonusSubsidy) ||
+      bonusSubsidy < 0
+    ) {
+      throw new BadRequestException('Giá thu vào và trợ giá phải là số không âm');
+    }
+
+    const code = `TC-${randomInt(100000, 1000000)}`;
+    const request = await this.prisma.tradeInRequest.create({
+      data: {
+        code,
+        customerName,
+        phone,
+        oldDevice,
+        desiredDevice,
+        estimatedPrice,
+        bonusSubsidy,
+        totalDeduction: estimatedPrice + bonusSubsidy,
+      },
+    });
+    return {
+      ...request,
+      id: request.code,
+      estimatedPrice: Number(request.estimatedPrice),
+      bonusSubsidy: Number(request.bonusSubsidy),
+      totalDeduction: Number(request.totalDeduction),
+    };
+  }
+
+  async updateTradeInRequest(
+    id: string,
+    status: string,
+    estimatedPrice?: number,
+    note?: string,
+  ) {
+    const req = AdminService.tradeInRequests.find((r) => r.id === id);
+    if (req) {
+      req.status = status;
+      if (estimatedPrice !== undefined) {
+        req.estimatedPrice = estimatedPrice;
+        req.totalDeduction = estimatedPrice + (req.bonusSubsidy || 0);
+      }
+      if (note) req.note = note;
+      return req;
+    }
+
+    const existing = await this.prisma.tradeInRequest.findUnique({
+      where: { code: id },
+    });
+    if (!existing) throw new NotFoundException('Không tìm thấy yêu cầu thu cũ');
+    const updated = await this.prisma.tradeInRequest.update({
+      where: { code: id },
+      data: {
+        status,
+        ...(estimatedPrice !== undefined
+          ? {
+              estimatedPrice,
+              totalDeduction: estimatedPrice + Number(existing.bonusSubsidy),
+            }
+          : {}),
+      },
+    });
+    return {
+      ...updated,
+      id: updated.code,
+      estimatedPrice: Number(updated.estimatedPrice),
+      bonusSubsidy: Number(updated.bonusSubsidy),
+      totalDeduction: Number(updated.totalDeduction),
+    };
   }
 
   // 4. Bảo hành & Đổi trả
@@ -1221,7 +1437,8 @@ export class AdminService {
       purchaseDate: '2025-11-20',
       warrantyExpiry: '2026-11-20',
       status: 'IN_WARRANTY', // IN_WARRANTY, EXPIRED, PROCESSING_REPAIR, REPLACED_1_TO_1
-      issueReported: 'Màn hình thỉnh thoảng chớp nháy màu xanh khi tăng độ sáng tối đa',
+      issueReported:
+        'Màn hình thỉnh thoảng chớp nháy màu xanh khi tăng độ sáng tối đa',
       technicianNote: 'Đã nhận máy kiểm tra màn hình và gửi hãng thẩm định',
       updatedAt: '2026-10-18T15:00:00Z',
     },
@@ -1235,7 +1452,8 @@ export class AdminService {
       warrantyExpiry: '2027-09-25',
       status: 'REPLACED_1_TO_1',
       issueReported: 'Lỗi loa ngoài không phát âm thanh sau 5 ngày mua',
-      technicianNote: 'Xác nhận lỗi phần cứng của nhà sản xuất trong 30 ngày, đổi mới 100% nguyên seal',
+      technicianNote:
+        'Xác nhận lỗi phần cứng của nhà sản xuất trong 30 ngày, đổi mới 100% nguyên seal',
       updatedAt: '2026-10-02T10:30:00Z',
     },
   ];
@@ -1259,7 +1477,11 @@ export class AdminService {
       phone: data.phone,
       productName: data.productName,
       purchaseDate: data.purchaseDate || new Date().toISOString().split('T')[0],
-      warrantyExpiry: data.warrantyExpiry || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      warrantyExpiry:
+        data.warrantyExpiry ||
+        new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .split('T')[0],
       status: data.status || 'PROCESSING_REPAIR',
       issueReported: data.issueReported,
       technicianNote: data.technicianNote || 'Đã tiếp nhận sản phẩm',
@@ -1286,7 +1508,8 @@ export class AdminService {
     });
 
     const totalRating = feedbacks.reduce((sum, f) => sum + (f.rating || 5), 0);
-    const averageRating = totalFeedbacks > 0 ? (totalRating / feedbacks.length).toFixed(1) : '5.0';
+    const averageRating =
+      totalFeedbacks > 0 ? (totalRating / feedbacks.length).toFixed(1) : '5.0';
 
     return {
       totalConversations: totalFeedbacks + 128,

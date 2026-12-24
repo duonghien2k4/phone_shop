@@ -1,6 +1,16 @@
 export declare const appConfig: () => {
     port: number;
     nodeEnv: string;
+    qrPaymentSimulation: boolean;
+    appointments: {
+        timezone: string;
+        locationName: string;
+        locationAddress: string;
+        openingTime: string;
+        closingTime: string;
+        slotDurationMinutes: number;
+        capacityPerSlot: number;
+    };
     database: {
         url: string;
     };

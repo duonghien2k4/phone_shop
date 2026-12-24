@@ -73,10 +73,12 @@ class CreateOrderDto {
     items;
     shippingFee;
     discount;
+    paymentAmount;
     voucherCode;
     note;
     paymentMethod;
     paymentStatus;
+    simulateQrPayment;
     shippingAddress;
 }
 exports.CreateOrderDto = CreateOrderDto;
@@ -108,6 +110,13 @@ __decorate([
 ], CreateOrderDto.prototype, "discount", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    __metadata("design:type", Number)
+], CreateOrderDto.prototype, "paymentAmount", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", Object)
 ], CreateOrderDto.prototype, "voucherCode", void 0);
@@ -126,6 +135,11 @@ __decorate([
     (0, class_validator_1.IsEnum)(client_1.PaymentStatus),
     __metadata("design:type", String)
 ], CreateOrderDto.prototype, "paymentStatus", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], CreateOrderDto.prototype, "simulateQrPayment", void 0);
 __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", Object)

@@ -21,6 +21,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:seed:mock-specs": "ts-node prisma/seed-mock-specs.ts",
     "db:seed:admin": "ts-node prisma/seed-admin.ts",
     "db:reset": "prisma migrate reset",
     "seed:variants": "ts-node prisma/seed-variants.ts"
@@ -34,7 +35,9 @@
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.2.8",
+    "@nestjs/platform-socket.io": "^11.0.1",
     "@nestjs/throttler": "^6.5.0",
+    "@nestjs/websockets": "^11.0.1",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "bcrypt": "^6.0.0",
@@ -50,6 +53,7 @@
     "pg": "^8.22.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "socket.io": "^4.8.1",
     "stripe": "^23.1.0",
     "tesseract.js": "^7.0.0"
   },

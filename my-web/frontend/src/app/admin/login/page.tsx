@@ -1,24 +1,24 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/useAuth';
-import { Smartphone, Eye, EyeOff, ShieldCheck, KeyRound, ArrowRight } from 'lucide-react';
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
+import { Smartphone, Eye, EyeOff, ShieldCheck, ArrowRight } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { user, isInitialized, isAdmin, isStaff, login } = useAuth();
 
-  const [identifier, setIdentifier] = useState('admin@socmobile.vn');
-  const [password, setPassword] = useState('admin123456');
+  const [identifier, setIdentifier] = useState("admin@socmobile.vn");
+  const [password, setPassword] = useState("admin123456");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState("");
 
   React.useEffect(() => {
     const url = new URL(window.location.href);
-    const sensitiveParameters = ['user-identifier', 'user-password'];
+    const sensitiveParameters = ["user-identifier", "user-password"];
     const hasSensitiveParameters = sensitiveParameters.some((parameter) =>
       url.searchParams.has(parameter),
     );
@@ -29,7 +29,7 @@ export default function AdminLoginPage() {
       );
       window.history.replaceState(
         window.history.state,
-        '',
+        "",
         `${url.pathname}${url.search}${url.hash}`,
       );
     }
@@ -37,29 +37,32 @@ export default function AdminLoginPage() {
 
   React.useEffect(() => {
     if (isInitialized && user && (isAdmin || isStaff)) {
-      router.replace('/admin');
+      router.replace("/admin");
     }
   }, [isInitialized, user, isAdmin, isStaff, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
+    setErrorMsg("");
     setIsLoading(true);
 
     try {
-      await login({
-        email: identifier.trim(),
-        password,
-      }, {
-        requiredRole: 'ADMIN',
-        redirect: false,
-      });
-      router.replace('/admin');
+      await login(
+        {
+          email: identifier.trim(),
+          password,
+        },
+        {
+          requiredRole: "ADMIN",
+          redirect: false,
+        },
+      );
+      router.replace("/admin");
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : 'Email hoặc mật khẩu không chính xác.',
+          : "Email hoặc mật khẩu không chính xác.",
       );
     } finally {
       setIsLoading(false);
@@ -72,9 +75,9 @@ export default function AdminLoginPage() {
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
-          backgroundSize: '32px 32px',
+          backgroundSize: "32px 32px",
           backgroundImage:
-            'linear-gradient(to right, rgba(195, 198, 215, 0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(195, 198, 215, 0.18) 1px, transparent 1px)',
+            "linear-gradient(to right, rgba(195, 198, 215, 0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(195, 198, 215, 0.18) 1px, transparent 1px)",
         }}
       />
 
@@ -143,7 +146,11 @@ export default function AdminLoginPage() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => alert('Vui lòng liên hệ IT Quản trị để cấp lại mật khẩu nội bộ.')}
+                  onClick={() =>
+                    alert(
+                      "Vui lòng liên hệ IT Quản trị để cấp lại mật khẩu nội bộ.",
+                    )
+                  }
                   className="text-[#004ac6] hover:text-[#2563eb] text-[11px] font-semibold hover:underline transition-colors"
                 >
                   Quên mật khẩu?
@@ -153,7 +160,7 @@ export default function AdminLoginPage() {
                 <input
                   id="user-password"
                   name="user-password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   required
                   autoComplete="current-password"
                   value={password}
@@ -194,29 +201,19 @@ export default function AdminLoginPage() {
                 disabled={isLoading}
                 className="w-full h-10 bg-[#2563eb] hover:bg-[#004ac6] disabled:opacity-60 text-white text-xs font-bold rounded-lg shadow-sm transition-all duration-150 flex items-center justify-center gap-2 focus:ring-2 focus:ring-[#2563eb]/40 focus:outline-hidden cursor-pointer"
               >
-                <span>{isLoading ? 'Đang xác thực...' : 'Đăng nhập'}</span>
+                <span>{isLoading ? "Đang xác thực..." : "Đăng nhập"}</span>
                 {!isLoading && <ArrowRight size={14} />}
               </button>
             </div>
           </form>
-
-          {/* Mode Switch or Preview Option */}
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => router.push('/admin?preview=1')}
-              className="w-full h-10 px-3 bg-white hover:bg-[#eff4ff] border border-[#c3c6d7]/80 text-[#0b1c30] text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <KeyRound size={15} className="text-[#004ac6]" />
-              <span>Đăng nhập chế độ xem thử (Preview)</span>
-            </button>
-          </div>
         </div>
 
         {/* Subtle Sub-card Security Notice */}
         <div className="mt-6 text-center text-[#434655] text-[12px] space-y-1">
           <p>© 2026 Sóc Mobile Vietnam • Bảo mật hệ thống nội bộ</p>
-          <p className="text-[#737686] text-[11px]">Hỗ trợ kỹ thuật: 1800 6868</p>
+          <p className="text-[#737686] text-[11px]">
+            Hỗ trợ kỹ thuật: 1800 6868
+          </p>
         </div>
       </main>
     </div>

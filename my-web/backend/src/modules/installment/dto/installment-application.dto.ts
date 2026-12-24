@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   Min,
   IsUUID,
 } from 'class-validator';
@@ -53,6 +54,7 @@ export class CreateInstallmentApplicationDto {
 
   @IsInt()
   @Min(0)
+  @Max(100)
   prepaidPercent: number;
 
   @IsNumber()
@@ -150,6 +152,57 @@ export class CreateInstallmentApplicationDto {
   @IsOptional()
   @IsInt()
   orderId?: number;
+}
+
+export class CreateManualInstallmentApplicationDto {
+  @IsString()
+  @IsNotEmpty()
+  financePartnerId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  productName: string;
+
+  @IsNumber()
+  @Min(1)
+  productPrice: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  prepaidPercent: number;
+
+  @IsNumber()
+  @Min(0)
+  downPayment: number;
+
+  @IsNumber()
+  @Min(0)
+  financedAmount: number;
+
+  @IsInt()
+  @Min(1)
+  termMonths: number;
+
+  @IsNumber()
+  @Min(0)
+  monthlyPayment: number;
+
+  @IsString()
+  @IsNotEmpty()
+  fullName: string;
+
+  @IsString()
+  @IsNotEmpty()
+  citizenId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  phoneNumber: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
 }
 
 export class ResubmitInstallmentDto {

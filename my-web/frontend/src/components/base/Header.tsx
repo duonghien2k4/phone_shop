@@ -35,7 +35,7 @@ const POPULAR_SEARCHES = [
   'Galaxy S26 Ultra',
   'Xiaomi 17T Pro',
   'OPPO Find X9',
-  'Dien thoai duoi 10 trieu'
+  'Điện thoại dưới 10 triệu'
 ];
 const SEARCH_HISTORY_KEY = 'phoneshop-search-history';
 const MAX_SEARCH_HISTORY = 8;
@@ -303,7 +303,7 @@ export default function Header() {
             <form onSubmit={handleSearchSubmit} className="header-search-form">
               <input
                 type="text"
-                placeholder="Tim kiem..."
+                placeholder="Tìm kiếm..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setShowSuggestions(true)}
@@ -469,6 +469,9 @@ export default function Header() {
           </Link>
           <Link href="/tra-gop" className="subnav-link">
             <CreditCard size={15} /> <span>Trả góp 0%</span>
+          </Link>
+          <Link href="/tra-gop/tra-cuu" className="subnav-link">
+            <Search size={15} /> <span>Tra cứu trả góp</span>
           </Link>
           <Link href="/compare" className="subnav-link ai-nav">
             <Bot size={15} /> <span>So sánh AI</span> <span className="nav-tag">AI</span>

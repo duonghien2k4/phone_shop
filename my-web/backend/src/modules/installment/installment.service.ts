@@ -20,6 +20,7 @@ import { publicVariantSelect } from '../products/public-variant.select';
 import {
   CancelApplicationDto,
   CreateInstallmentApplicationDto,
+  CreateManualInstallmentApplicationDto,
   QueryInstallmentDto,
   RecordDecisionDto,
   RequestInfoDto,
@@ -379,9 +380,66 @@ export class InstallmentService {
     }
   }
 
-  async getMyApplications(userId: number) {
+  async createManualApplication(
+    dto: CreateManualInstallmentApplicationDto,
+    staffId: number,
+  ) {
+    const partner = await this.prisma.financePartner.findUnique({
+      where: { id: dto.financePartnerId },
+    });
+    if (!partner) {
+      throw new NotFoundException(
+        `Đối tác tài chính không hợp lệ: ${dto.financePartnerId}`,
+      );
+    }
+
+    const applicationCode = `INS-${new Date().getFullYear()}-${randomInt(100000, 1000000)}`;
+    return this.prisma.$transaction(async (tx) => {
+      const application = await tx.installmentApplication.create({
+        data: {
+          applicationCode,
+          financePartnerId: dto.financePartnerId,
+          productName: dto.productName.trim(),
+          productPrice: dto.productPrice,
+          prepaidPercent: dto.prepaidPercent,
+          downPayment: dto.downPayment,
+          financedAmount: dto.financedAmount,
+          termMonths: dto.termMonths,
+          monthlyPayment: dto.monthlyPayment,
+          status: 'SUBMITTED',
+          isSimulated: false,
+          fullName: dto.fullName.trim(),
+          citizenId: dto.citizenId.trim(),
+          phoneNumber: dto.phoneNumber.trim(),
+          email: dto.email?.trim().toLowerCase() || null,
+        },
+        include: { financePartner: true },
+      });
+
+      await tx.applicationStatusHistory.create({
+        data: {
+          applicationId: application.id,
+          fromStatus: null,
+          toStatus: 'SUBMITTED',
+          action: 'STAFF_CREATE',
+          reason: 'Nhân viên tạo hồ sơ trả góp trực tiếp tại cửa hàng',
+          actorId: staffId,
+          actorType: 'STAFF',
+        },
+      });
+
+      return application;
+    });
+  }
+
+  async getMyApplications(userId: number, email: string) {
     return this.prisma.installmentApplication.findMany({
-      where: { userId },
+      where: {
+        OR: [
+          { userId },
+          { email: { equals: email, mode: 'insensitive' } },
+        ],
+      },
       include: {
         financePartner: true,
         statusHistory: {

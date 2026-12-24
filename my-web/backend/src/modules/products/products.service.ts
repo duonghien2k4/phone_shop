@@ -205,7 +205,7 @@ export class ProductsService {
     };
   }
 
-  async createOrUpdateReview(
+  async createReview(
     slug: string,
     userId: number,
     data: { rating: number; comment: string },
@@ -243,14 +243,8 @@ export class ProductsService {
       );
     }
 
-    const review = await this.prisma.review.upsert({
-      where: { userId_productId: { userId, productId: product.id } },
-      update: {
-        rating: data.rating,
-        comment: data.comment.trim(),
-        isVisible: true,
-      },
-      create: {
+    const review = await this.prisma.review.create({
+      data: {
         userId,
         productId: product.id,
         rating: data.rating,

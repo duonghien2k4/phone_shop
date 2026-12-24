@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -74,6 +75,12 @@ export class CreateOrderDto {
   discount?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  paymentAmount?: number;
+
+  @IsOptional()
   @IsString()
   voucherCode?: string | null;
 
@@ -88,6 +95,10 @@ export class CreateOrderDto {
   @IsOptional()
   @IsEnum(PaymentStatus)
   paymentStatus?: PaymentStatus;
+
+  @IsOptional()
+  @IsBoolean()
+  simulateQrPayment?: boolean;
 
   @IsNotEmpty()
   shippingAddress: Record<string, any>;

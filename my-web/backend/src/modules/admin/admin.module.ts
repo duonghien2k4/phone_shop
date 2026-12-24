@@ -6,9 +6,10 @@ import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AdminRolePolicyService } from './admin-role-policy.service';
 import { CloudinaryUploadService } from './cloudinary-upload.service';
+import { OrdersModule } from '../orders/orders.module';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, OrdersModule],
   controllers: [AdminController],
   providers: [
     AdminService,

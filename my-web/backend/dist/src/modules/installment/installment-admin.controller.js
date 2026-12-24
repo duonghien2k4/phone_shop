@@ -47,6 +47,10 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InstallmentAdminController = void 0;
 const common_1 = require("@nestjs/common");
+const get_user_decorator_1 = require("../../common/decorators/get-user.decorator");
+const roles_decorator_1 = require("../../common/decorators/roles.decorator");
+const clerk_auth_guard_1 = require("../../common/guards/clerk-auth.guard");
+const roles_guard_1 = require("../../common/guards/roles.guard");
 const installment_application_dto_1 = require("./dto/installment-application.dto");
 const installment_service_1 = require("./installment.service");
 const jwt = __importStar(require("jsonwebtoken"));
@@ -57,6 +61,9 @@ let InstallmentAdminController = class InstallmentAdminController {
     }
     getApplications(query) {
         return this.installmentService.getAdminApplications(query);
+    }
+    createManualApplication(dto, user) {
+        return this.installmentService.createManualApplication(dto, user.sub);
     }
     getApplicationById(id) {
         return this.installmentService.getAdminApplicationById(id);
@@ -110,6 +117,14 @@ __decorate([
     __metadata("design:paramtypes", [installment_application_dto_1.QueryInstallmentDto]),
     __metadata("design:returntype", void 0)
 ], InstallmentAdminController.prototype, "getApplications", null);
+__decorate([
+    (0, common_1.Post)('applications/manual'),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, get_user_decorator_1.GetUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [installment_application_dto_1.CreateManualInstallmentApplicationDto, Object]),
+    __metadata("design:returntype", void 0)
+], InstallmentAdminController.prototype, "createManualApplication", null);
 __decorate([
     (0, common_1.Get)('applications/:id'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
@@ -170,6 +185,8 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], InstallmentAdminController.prototype, "cancelApplication", null);
 exports.InstallmentAdminController = InstallmentAdminController = __decorate([
+    (0, common_1.UseGuards)(clerk_auth_guard_1.ClerkAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('ADMIN'),
     (0, common_1.Controller)('admin/installment'),
     __metadata("design:paramtypes", [installment_service_1.InstallmentService])
 ], InstallmentAdminController);

@@ -73,6 +73,14 @@ export const ProductsTab: React.FC<{
     image: '',
     description: '',
     badge: 'Mới',
+    specs: {
+      screen: '',
+      chip: '',
+      ram: '',
+      camera: '',
+      battery: '',
+      operatingSystem: '',
+    },
   });
 
   // Modal Variant Management
@@ -89,6 +97,12 @@ export const ProductsTab: React.FC<{
   });
   const [purchaseCostDrafts, setPurchaseCostDrafts] = useState<Record<number, string>>({});
   const [savingPurchaseCostFor, setSavingPurchaseCostFor] = useState<number | null>(null);
+
+  const handleImageError = (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const image = event.currentTarget;
+    image.onerror = null;
+    image.src = '/placeholder-phone.svg';
+  };
 
   useEffect(() => {
     return () => {
@@ -141,6 +155,14 @@ export const ProductsTab: React.FC<{
       image: '',
       description: 'Sản phẩm chính hãng Sóc Mobile bảo hành 12 tháng.',
       badge: 'Giảm -5%',
+      specs: {
+        screen: '',
+        chip: '',
+        ram: '',
+        camera: '',
+        battery: '',
+        operatingSystem: '',
+      },
     });
     setIsModalOpen(true);
   };
@@ -161,6 +183,18 @@ export const ProductsTab: React.FC<{
       image: p.image,
       description: p.description || '',
       badge: p.badge || 'Mới',
+      specs: {
+        ...(p.specs && typeof p.specs === 'object' ? p.specs : {}),
+        screen: typeof p.specs?.screen === 'string' ? p.specs.screen : '',
+        chip: typeof p.specs?.chip === 'string' ? p.specs.chip : '',
+        ram: typeof p.specs?.ram === 'string' ? p.specs.ram : '',
+        camera: typeof p.specs?.camera === 'string' ? p.specs.camera : '',
+        battery: typeof p.specs?.battery === 'string' ? p.specs.battery : '',
+        operatingSystem:
+          typeof p.specs?.operatingSystem === 'string'
+            ? p.specs.operatingSystem
+            : '',
+      },
     });
     setIsModalOpen(true);
   };
@@ -201,6 +235,18 @@ export const ProductsTab: React.FC<{
         ...formData,
         purchasePrice: editingProduct ? undefined : Number(formData.purchasePrice),
         image: mainImage,
+        specs: {
+          ...(editingProduct?.specs &&
+          typeof editingProduct.specs === 'object'
+            ? editingProduct.specs
+            : {}),
+          ...Object.fromEntries(
+            Object.entries(formData.specs).map(([key, value]) => [
+              key,
+              typeof value === 'string' ? value.trim() : value,
+            ]),
+          ),
+        },
         images: [...existingSecondaryImages, ...secondaryImageUrls],
       };
 
@@ -439,6 +485,7 @@ export const ProductsTab: React.FC<{
                             src={p.image || '/placeholder-phone.svg'}
                             alt={p.name}
                             referrerPolicy="no-referrer"
+                            onError={handleImageError}
                             className="w-10 h-10 object-contain rounded-md bg-slate-50 border border-slate-100 p-0.5 shrink-0"
                           />
                           <div>
@@ -586,6 +633,7 @@ export const ProductsTab: React.FC<{
                 src={selectedProduct.image || '/placeholder-phone.svg'}
                 alt={selectedProduct.name}
                 referrerPolicy="no-referrer"
+                onError={handleImageError}
                 className="h-44 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain p-3"
               />
               <div className="space-y-3 text-sm">
@@ -632,6 +680,7 @@ export const ProductsTab: React.FC<{
                       src={image.url}
                       alt={`Ảnh phụ ${index + 1} của ${selectedProduct.name}`}
                       referrerPolicy="no-referrer"
+                      onError={handleImageError}
                       className="h-16 w-16 rounded-lg border border-slate-200 bg-white object-contain p-1"
                     />
                   ))}
@@ -642,9 +691,18 @@ export const ProductsTab: React.FC<{
             {selectedProduct.specs && Object.keys(selectedProduct.specs).length > 0 && (
               <section className="mt-5">
                 <h3 className="mb-2 text-xs font-bold text-slate-800">Thông số kỹ thuật</h3>
+                {selectedProduct.specs.specSource === 'MOCK' && (
+                  <p className="mb-2 text-xs font-semibold text-amber-700">
+                    Thông số mô phỏng, chưa được xác minh.
+                  </p>
+                )}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-slate-200 p-3 text-xs sm:grid-cols-3">
                   {Object.entries(selectedProduct.specs)
-                    .filter(([, value]) => ['string', 'number'].includes(typeof value))
+                    .filter(
+                      ([key, value]) =>
+                        key !== 'specSource' &&
+                        ['string', 'number'].includes(typeof value),
+                    )
                     .map(([key, value]) => (
                       <div key={key}>
                         <dt className="text-slate-500">{key}</dt>
@@ -828,6 +886,7 @@ export const ProductsTab: React.FC<{
                     src={mainImagePreview || formData.image}
                     alt="Ảnh chính sản phẩm"
                     referrerPolicy="no-referrer"
+                    onError={handleImageError}
                     className="mt-2 h-20 w-20 rounded-lg border border-slate-200 bg-white object-contain p-1"
                   />
                 )}
@@ -862,6 +921,7 @@ export const ProductsTab: React.FC<{
                           src={url}
                           alt={`Ảnh phụ ${index + 1}`}
                           referrerPolicy="no-referrer"
+                          onError={handleImageError}
                           className="h-16 w-16 rounded border border-slate-200 object-cover"
                         />
                         <button
@@ -897,6 +957,47 @@ export const ProductsTab: React.FC<{
                 className="w-full text-xs border border-slate-200 rounded-md p-2"
               />
             </div>
+
+            <section className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <div>
+                <h3 className="text-xs font-bold text-slate-800">
+                  Thông số kỹ thuật dùng cho so sánh
+                </h3>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Chỉ nhập thông tin đã xác minh từ nhà sản xuất hoặc nhà phân phối.
+                  Để trống nếu chưa có dữ liệu.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[
+                  ['screen', 'Màn hình', 'Ví dụ: 6.1 inch OLED, 60Hz'],
+                  ['chip', 'Vi xử lý', 'Ví dụ: Apple A16 Bionic'],
+                  ['ram', 'RAM', 'Ví dụ: 6GB'],
+                  ['camera', 'Camera', 'Ví dụ: 48MP + 12MP'],
+                  ['battery', 'Pin / sạc', 'Ví dụ: 3349mAh, sạc 20W'],
+                  ['operatingSystem', 'Hệ điều hành', 'Ví dụ: Android 15'],
+                ].map(([key, label, placeholder]) => (
+                  <label key={key} className="space-y-1 text-xs">
+                    <span className="font-semibold text-slate-700">{label}</span>
+                    <Input
+                      value={formData.specs?.[key] ?? ''}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          specs: {
+                            ...formData.specs,
+                            [key]: event.target.value,
+                          },
+                        })
+                      }
+                      placeholder={placeholder}
+                      maxLength={300}
+                      className="text-xs"
+                    />
+                  </label>
+                ))}
+              </div>
+            </section>
           </div>
 
           <DialogFooter>

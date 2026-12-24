@@ -18,14 +18,19 @@ const platform_express_1 = require("@nestjs/platform-express");
 const clerk_auth_guard_1 = require("../../common/guards/clerk-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const roles_decorator_1 = require("../../common/decorators/roles.decorator");
+const get_user_decorator_1 = require("../../common/decorators/get-user.decorator");
 const admin_service_1 = require("./admin.service");
 const cloudinary_upload_service_1 = require("./cloudinary-upload.service");
+const orders_service_1 = require("../orders/orders.service");
+const create_store_order_dto_1 = require("../orders/dto/create-store-order.dto");
 let AdminController = class AdminController {
     adminService;
     cloudinaryUploadService;
-    constructor(adminService, cloudinaryUploadService) {
+    ordersService;
+    constructor(adminService, cloudinaryUploadService, ordersService) {
         this.adminService = adminService;
         this.cloudinaryUploadService = cloudinaryUploadService;
+        this.ordersService = ordersService;
     }
     getDashboardStats() {
         return this.adminService.getDashboardStats();
@@ -102,6 +107,9 @@ let AdminController = class AdminController {
     getOrderById(id) {
         return this.adminService.getOrderById(id);
     }
+    createStoreOrder(dto, user) {
+        return this.ordersService.createStoreOrder(user.sub, dto);
+    }
     updateOrderStatus(id, data) {
         return this.adminService.updateOrderStatus(id, data.status, data.paymentStatus);
     }
@@ -146,6 +154,9 @@ let AdminController = class AdminController {
     }
     getTradeInRequests(status = '') {
         return this.adminService.getTradeInRequests(status);
+    }
+    createTradeInRequest(data) {
+        return this.adminService.createTradeInRequest(data);
     }
     updateTradeInRequest(id, data) {
         return this.adminService.updateTradeInRequest(id, data.status, data.estimatedPrice, data.note);
@@ -209,7 +220,6 @@ __decorate([
 ], AdminController.prototype, "uploadReceiptImage", null);
 __decorate([
     (0, common_1.Get)('products'),
-    (0, roles_decorator_1.Roles)('ADMIN', 'STAFF'),
     __param(0, (0, common_1.Query)('page')),
     __param(1, (0, common_1.Query)('limit')),
     __param(2, (0, common_1.Query)('search')),
@@ -266,7 +276,6 @@ __decorate([
 ], AdminController.prototype, "deleteVariant", null);
 __decorate([
     (0, common_1.Get)('brands'),
-    (0, roles_decorator_1.Roles)('ADMIN', 'STAFF'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
@@ -295,7 +304,6 @@ __decorate([
 ], AdminController.prototype, "deleteBrand", null);
 __decorate([
     (0, common_1.Get)('categories'),
-    (0, roles_decorator_1.Roles)('ADMIN', 'STAFF'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
@@ -365,6 +373,14 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "getOrderById", null);
 __decorate([
+    (0, common_1.Post)('orders/store'),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, get_user_decorator_1.GetUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [create_store_order_dto_1.CreateStoreOrderDto, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "createStoreOrder", null);
+__decorate([
     (0, common_1.Patch)('orders/:id/status'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
@@ -423,7 +439,6 @@ __decorate([
 ], AdminController.prototype, "deleteVoucher", null);
 __decorate([
     (0, common_1.Get)('reviews'),
-    (0, roles_decorator_1.Roles)('ADMIN', 'STAFF'),
     __param(0, (0, common_1.Query)('page')),
     __param(1, (0, common_1.Query)('limit')),
     __param(2, (0, common_1.Query)('rating')),
@@ -433,7 +448,6 @@ __decorate([
 ], AdminController.prototype, "getReviews", null);
 __decorate([
     (0, common_1.Patch)('reviews/:id/visibility'),
-    (0, roles_decorator_1.Roles)('ADMIN', 'STAFF'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -442,7 +456,6 @@ __decorate([
 ], AdminController.prototype, "toggleReviewVisibility", null);
 __decorate([
     (0, common_1.Delete)('reviews/:id'),
-    (0, roles_decorator_1.Roles)('ADMIN', 'STAFF'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Number]),
@@ -483,6 +496,13 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "getTradeInRequests", null);
+__decorate([
+    (0, common_1.Post)('trade-in/requests'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "createTradeInRequest", null);
 __decorate([
     (0, common_1.Patch)('trade-in/requests/:id'),
     __param(0, (0, common_1.Param)('id')),
@@ -532,6 +552,7 @@ exports.AdminController = AdminController = __decorate([
     (0, roles_decorator_1.Roles)('ADMIN'),
     (0, common_1.Controller)('admin'),
     __metadata("design:paramtypes", [admin_service_1.AdminService,
-        cloudinary_upload_service_1.CloudinaryUploadService])
+        cloudinary_upload_service_1.CloudinaryUploadService,
+        orders_service_1.OrdersService])
 ], AdminController);
 //# sourceMappingURL=admin.controller.js.map

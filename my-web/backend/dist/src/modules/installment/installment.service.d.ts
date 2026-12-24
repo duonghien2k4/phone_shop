@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
-import { CancelApplicationDto, CreateInstallmentApplicationDto, QueryInstallmentDto, RecordDecisionDto, RequestInfoDto, ResubmitInstallmentDto, VerifyInstallmentOtpDto } from './dto/installment-application.dto';
+import { CancelApplicationDto, CreateInstallmentApplicationDto, CreateManualInstallmentApplicationDto, QueryInstallmentDto, RecordDecisionDto, RequestInfoDto, ResubmitInstallmentDto, VerifyInstallmentOtpDto } from './dto/installment-application.dto';
 export declare class InstallmentService {
     private readonly prisma;
     private readonly configService;
@@ -191,7 +191,71 @@ export declare class InstallmentService {
         decidedAt: Date | null;
         reviewerId: number | null;
     }>;
-    getMyApplications(userId: number): Promise<({
+    createManualApplication(dto: CreateManualInstallmentApplicationDto, staffId: number): Promise<{
+        financePartner: {
+            id: string;
+            name: string;
+            createdAt: Date;
+            updatedAt: Date;
+            badge: string | null;
+            badgeType: string | null;
+            recommended: boolean;
+            approvalRate: string | null;
+            interestRate: import("@prisma/client-runtime-utils").Decimal;
+            partnerMonthlyFee: import("@prisma/client-runtime-utils").Decimal;
+            partnerMonthlyFeeLabel: string | null;
+            subtext: string | null;
+            breakdownNote: string | null;
+        };
+    } & {
+        id: number;
+        createdAt: Date;
+        updatedAt: Date;
+        email: string | null;
+        status: import("@prisma/client").$Enums.InstallmentStatus;
+        productId: number | null;
+        userId: number | null;
+        productName: string;
+        fullName: string;
+        dateOfBirth: string | null;
+        orderId: number | null;
+        financePartnerId: string;
+        productVariantId: number | null;
+        productPrice: import("@prisma/client-runtime-utils").Decimal;
+        prepaidPercent: number;
+        downPayment: import("@prisma/client-runtime-utils").Decimal;
+        financedAmount: import("@prisma/client-runtime-utils").Decimal;
+        termMonths: number;
+        monthlyPayment: import("@prisma/client-runtime-utils").Decimal;
+        citizenId: string;
+        gender: string | null;
+        phoneNumber: string;
+        permanentAddress: string | null;
+        currentAddress: string | null;
+        jobTitle: string | null;
+        monthlyIncome: string | null;
+        companyName: string | null;
+        refRelation: string | null;
+        refName: string | null;
+        refPhone: string | null;
+        deliveryMethod: string | null;
+        pickupStoreId: string | null;
+        idCardFrontUrl: string | null;
+        idCardBackUrl: string | null;
+        signatureUrl: string | null;
+        decisionSource: import("@prisma/client").$Enums.DecisionSource | null;
+        referenceCode: string | null;
+        applicationCode: string;
+        decisionReason: string | null;
+        isSimulated: boolean;
+        additionalInfoNotes: string | null;
+        customerResponseNotes: string | null;
+        submittedAt: Date;
+        reviewedAt: Date | null;
+        decidedAt: Date | null;
+        reviewerId: number | null;
+    }>;
+    getMyApplications(userId: number, email: string): Promise<({
         financePartner: {
             id: string;
             name: string;
@@ -274,6 +338,12 @@ export declare class InstallmentService {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
             discount: import("@prisma/client-runtime-utils").Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
             subtotal: import("@prisma/client-runtime-utils").Decimal;
             shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -283,7 +353,8 @@ export declare class InstallmentService {
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         } | null;
         financePartner: {
             id: string;
@@ -625,6 +696,12 @@ export declare class InstallmentService {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
             discount: import("@prisma/client-runtime-utils").Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
             subtotal: import("@prisma/client-runtime-utils").Decimal;
             shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -634,7 +711,8 @@ export declare class InstallmentService {
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         }) | null;
         financePartner: {
             id: string;
@@ -1009,6 +1087,12 @@ export declare class InstallmentService {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
             discount: import("@prisma/client-runtime-utils").Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
             subtotal: import("@prisma/client-runtime-utils").Decimal;
             shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -1018,7 +1102,8 @@ export declare class InstallmentService {
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         } | null;
         financePartner: {
             id: string;

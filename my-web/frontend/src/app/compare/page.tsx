@@ -10,7 +10,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, GitCompare, Sparkles, MessageSquare, Loader2 } from 'lucide-react';
 import AiResponseRenderer from '@/components/features/ai/AiResponseRenderer';
@@ -23,12 +23,29 @@ import { MockProduct } from '@/types/product';
 import { formatVND } from '@/utils/format';
 import { LABELS } from '@/constants/labels';
 import { toast } from '@/store/useToastStore';
+import { productService } from '@/services/product.service';
 
 // Only phone products are eligible for comparison
 const phoneProducts = FEATURED_PRODUCTS.filter(p => p.category === 'Điện thoại');
 
+function findMatchingProduct(
+  products: MockProduct[],
+  candidate: MockProduct | undefined,
+) {
+  if (!candidate) return undefined;
+  const normalizedName = candidate.name.trim().toLocaleLowerCase();
+  return (
+    products.find((product) => product.id === candidate.id) ||
+    products.find((product) => product.slug === candidate.slug) ||
+    products.find(
+      (product) => product.name.trim().toLocaleLowerCase() === normalizedName,
+    )
+  );
+}
+
 export default function ComparePage() {
   const { comparedProducts } = useCompareStore();
+  const [availableProducts, setAvailableProducts] = useState(phoneProducts);
 
   // Initialize from store on mount — use store selections first, fallback to first two phones
   const [product1, setProduct1] = useState<MockProduct | null>(() => {
@@ -39,6 +56,44 @@ export default function ComparePage() {
     const storeP2 = comparedProducts.filter(p => p.category === 'Điện thoại')[1];
     return storeP2 ?? (phoneProducts[1] ?? null);
   });
+
+  useEffect(() => {
+    let active = true;
+    const storedPhoneProducts = comparedProducts.filter(
+      (product) => product.category === 'Điện thoại',
+    );
+
+    void productService
+      .getProductsFromApi({ category: 'dien-thoai', limit: 200 })
+      .then((products) => {
+        if (!active) return;
+
+        setAvailableProducts(products);
+        setProduct1(
+          (current) =>
+            findMatchingProduct(products, current ?? undefined) ??
+            findMatchingProduct(products, storedPhoneProducts[0]) ??
+            products[0] ??
+            current,
+        );
+        setProduct2(
+          (current) =>
+            findMatchingProduct(products, current ?? undefined) ??
+            findMatchingProduct(products, storedPhoneProducts[1]) ??
+            products[1] ??
+            current,
+        );
+      })
+      .catch(() => {
+        if (active) {
+          toast.error('Không thể tải dữ liệu sản phẩm để so sánh. Vui lòng thử lại.');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [comparedProducts]);
 
   // AI Advice states
   const [query, setQuery] = useState('');
@@ -116,11 +171,11 @@ export default function ComparePage() {
                 style={{ width: '100%' }}
                 value={product1?.id ?? ''}
                 onChange={(e) => {
-                  const selected = phoneProducts.find(p => p.id === Number(e.target.value));
+                  const selected = availableProducts.find(p => p.id === Number(e.target.value));
                   if (selected) setProduct1(selected);
                 }}
               >
-                {phoneProducts.map(p => (
+                {availableProducts.map(p => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </select>
@@ -147,11 +202,11 @@ export default function ComparePage() {
                 style={{ width: '100%' }}
                 value={product2?.id ?? ''}
                 onChange={(e) => {
-                  const selected = phoneProducts.find(p => p.id === Number(e.target.value));
+                  const selected = availableProducts.find(p => p.id === Number(e.target.value));
                   if (selected) setProduct2(selected);
                 }}
               >
-                {phoneProducts.map(p => (
+                {availableProducts.map(p => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </select>
@@ -186,20 +241,20 @@ export default function ComparePage() {
 
               <div className="compare-specs-row data-row">
                 <span className="compare-specs-label">Màn hình</span>
-                <span className="compare-specs-val">{product1.specs.screen}</span>
-                <span className="compare-specs-val">{product2.specs.screen}</span>
+                <span className="compare-specs-val">{product1.specs.screen || 'Đang cập nhật'}</span>
+                <span className="compare-specs-val">{product2.specs.screen || 'Đang cập nhật'}</span>
               </div>
 
               <div className="compare-specs-row data-row">
                 <span className="compare-specs-label">Vi xử lý (Chip)</span>
-                <span className="compare-specs-val">{product1.specs.chip}</span>
-                <span className="compare-specs-val">{product2.specs.chip}</span>
+                <span className="compare-specs-val">{product1.specs.chip || 'Đang cập nhật'}</span>
+                <span className="compare-specs-val">{product2.specs.chip || 'Đang cập nhật'}</span>
               </div>
 
               <div className="compare-specs-row data-row">
                 <span className="compare-specs-label">RAM hỗ trợ</span>
-                <span className="compare-specs-val">{product1.specs.ram}</span>
-                <span className="compare-specs-val">{product2.specs.ram}</span>
+                <span className="compare-specs-val">{product1.specs.ram || 'Đang cập nhật'}</span>
+                <span className="compare-specs-val">{product2.specs.ram || 'Đang cập nhật'}</span>
               </div>
 
               <div className="compare-specs-row data-row">

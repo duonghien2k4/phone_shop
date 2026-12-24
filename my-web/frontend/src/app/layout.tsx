@@ -14,7 +14,7 @@ import './globals.css';
 import './landing/landing.css';
 import ToastContainer from '@/components/base/ToastContainer';
 import MiniSocChatbox from '@/components/features/ai/MiniSocChatbox';
-import FacebookChatWidget from '@/components/features/support/FacebookChatWidget';
+import CustomerSupportChatWidget from '@/components/features/support/CustomerSupportChatWidget';
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 import ClerkTokenBridge from '@/components/auth/ClerkTokenBridge';
@@ -23,10 +23,10 @@ import AuthInitializer from '@/components/auth/AuthInitializer';
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
-  title: 'Sóc Mobile - Điện thoại di động cao cấp, giá tốt nhất',
+  title: 'Soc Mobile - Dien thoai di dong cao cap, gia tot nhat',
   description:
-    'Hệ thống bán lẻ điện thoại di động chính hãng Apple, Samsung, Xiaomi với chính sách bảo hành 12 tháng, giao hàng hỏa tốc và dịch vụ hỗ trợ AI chuyên nghiệp.',
-  keywords: ['điện thoại', 'iPhone', 'Samsung', 'Xiaomi', 'smartphone', 'mua điện thoại'],
+    'He thong ban le dien thoai di dong chinh hang Apple, Samsung, Xiaomi voi chinh sach bao hanh 12 thang, giao hang hoa toc va dich vu ho tro AI chuyen nghiep.',
+  keywords: ['dien thoai', 'iphone', 'samsung', 'xiaomi', 'smartphone', 'mua dien thoai'],
 };
 
 export default function RootLayout({
@@ -36,12 +36,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" data-theme="light" className={cn("font-sans light", geist.variable)}>
-      <body>
+      <body suppressHydrationWarning>
         <ClerkProvider appearance={{ theme: shadcn }}>
           <ClerkTokenBridge />
           <AuthInitializer />
           <main>{children}</main>
-          <FacebookChatWidget />
+          <CustomerSupportChatWidget />
           <MiniSocChatbox />
           <ToastContainer />
         </ClerkProvider>

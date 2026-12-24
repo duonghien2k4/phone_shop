@@ -8,9 +8,17 @@ interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
+  className?: string;
+  zIndex?: number;
 }
 
-export function Dialog({ open, onOpenChange, children }: DialogProps) {
+export function Dialog({
+  open,
+  onOpenChange,
+  children,
+  className,
+  zIndex,
+}: DialogProps) {
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onOpenChange(false);
@@ -28,13 +36,23 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+    <div
+      className="fixed inset-0 z-[2000] flex items-center justify-center p-4 sm:p-6"
+      style={zIndex ? { zIndex } : undefined}
+    >
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 z-[2000] bg-black/60 backdrop-blur-xs transition-opacity"
+        style={zIndex ? { zIndex } : undefined}
         onClick={() => onOpenChange(false)}
         aria-hidden="true"
       />
-      <div className="relative z-50 w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-2xl transition-all sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div
+        className={cn(
+          'relative z-[2001] max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-2xl transition-all sm:max-h-[calc(100dvh-3rem)] sm:max-w-2xl',
+          className,
+        )}
+        style={zIndex ? { zIndex: zIndex + 1 } : undefined}
+      >
         <button
           type="button"
           onClick={() => onOpenChange(false)}

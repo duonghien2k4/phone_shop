@@ -1,11 +1,22 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { CreditCard, CheckCircle2, Clock, Copy, XCircle, RefreshCw } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { adminService } from '@/services/admin.service';
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  COD: 'Tiền mặt (COD)',
+  CASH: 'Tiền mặt tại quầy',
+  CARD: 'Thẻ ngân hàng',
+  BANK_TRANSFER: 'Chuyển khoản / QR',
+  STRIPE: 'Stripe',
+  VNPAY: 'VNPay',
+  MOMO: 'MoMo',
+  INSTALLMENT: 'Trả góp',
+};
 
 export const PaymentsTab: React.FC = () => {
   const [payments, setPayments] = useState<any[]>([]);
@@ -13,28 +24,38 @@ export const PaymentsTab: React.FC = () => {
   const [methodFilter, setMethodFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const currentPageRef = useRef(1);
 
-  const loadPayments = async (page = 1) => {
-    setIsLoading(true);
-    try {
-      const res = await adminService.getPayments({
-        page,
-        limit: 10,
-        method: methodFilter,
-        status: statusFilter,
-      });
-      setPayments(res.items || []);
-      setPagination(res.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const loadPayments = useCallback(
+    async (page = 1, showLoading = true) => {
+      currentPageRef.current = page;
+      if (showLoading) setIsLoading(true);
+      try {
+        const res = await adminService.getPayments({
+          page,
+          limit: 10,
+          method: methodFilter,
+          status: statusFilter,
+        });
+        setPayments(res.items || []);
+        setPagination(res.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (showLoading) setIsLoading(false);
+      }
+    },
+    [methodFilter, statusFilter],
+  );
 
   useEffect(() => {
     void loadPayments(1);
-  }, [methodFilter, statusFilter]);
+    const intervalId = window.setInterval(
+      () => void loadPayments(currentPageRef.current, false),
+      30_000,
+    );
+    return () => window.clearInterval(intervalId);
+  }, [loadPayments]);
 
   const handleUpdateStatus = async (id: number, status: string) => {
     try {
@@ -60,7 +81,7 @@ export const PaymentsTab: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight">Quản Lý Giao Dịch & Thanh Toán</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Lịch sử giao dịch qua cổng VNPay, MoMo, Chuyển khoản VietQR và thanh toán khi nhận hàng (COD).
+            Lịch sử giao dịch trực tuyến và các phương thức thanh toán tại quầy.
           </p>
         </div>
       </div>
@@ -79,6 +100,8 @@ export const PaymentsTab: React.FC = () => {
             <option value="BANK_TRANSFER">Chuyển khoản VietQR</option>
             <option value="STRIPE">Stripe</option>
             <option value="COD">Tiền mặt (COD)</option>
+            <option value="CASH">Tiền mặt tại quầy</option>
+            <option value="CARD">Thẻ ngân hàng</option>
           </select>
 
           <select
@@ -162,7 +185,7 @@ export const PaymentsTab: React.FC = () => {
                     </td>
                     <td className="py-3 px-4">
                       <Badge variant="outline" className="font-bold text-[10px]">
-                        {pm.method}
+                        {PAYMENT_METHOD_LABELS[pm.method] || pm.method}
                       </Badge>
                     </td>
                     <td className="py-3 px-4">

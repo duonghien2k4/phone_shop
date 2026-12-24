@@ -28,6 +28,11 @@ export interface ProductSpecs {
   screen: string;
   chip: string;
   ram: string;
+  camera?: string;
+  battery?: string;
+  operatingSystem?: string;
+  specSource?: string;
+  [key: string]: string | undefined;
 }
 
 export interface MockProduct {

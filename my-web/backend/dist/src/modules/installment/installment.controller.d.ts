@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { UserPayload } from '../../common/decorators/get-user.decorator';
 import { CancelApplicationDto, CreateInstallmentApplicationDto, RequestInstallmentOtpDto, ResubmitInstallmentDto, VerifyInstallmentOtpDto } from './dto/installment-application.dto';
 import { InstallmentService } from './installment.service';
 export declare class InstallmentController {
@@ -183,7 +184,7 @@ export declare class InstallmentController {
         decidedAt: Date | null;
         reviewerId: number | null;
     }>;
-    getMyApplications(req: Request): Promise<({
+    getMyApplications(user: UserPayload): Promise<({
         financePartner: {
             id: string;
             name: string;
@@ -266,6 +267,12 @@ export declare class InstallmentController {
             updatedAt: Date;
             status: import("@prisma/client").$Enums.OrderStatus;
             discount: import("@prisma/client-runtime-utils").Decimal;
+            idempotencyKey: string | null;
+            idempotencyRequestHash: string | null;
+            source: import("@prisma/client").$Enums.OrderSource;
+            customerName: string | null;
+            customerPhone: string | null;
+            customerEmail: string | null;
             inventoryAllocationStatus: import("@prisma/client").$Enums.InventoryAllocationStatus;
             subtotal: import("@prisma/client-runtime-utils").Decimal;
             shippingFee: import("@prisma/client-runtime-utils").Decimal;
@@ -275,7 +282,8 @@ export declare class InstallmentController {
             note: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod;
             paymentStatus: import("@prisma/client").$Enums.PaymentStatus;
-            userId: number;
+            userId: number | null;
+            createdById: number | null;
         } | null;
         financePartner: {
             id: string;

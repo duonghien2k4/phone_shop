@@ -29,8 +29,12 @@ let OrdersController = class OrdersController {
     findById(user, orderId) {
         return this.ordersService.findById(user.sub, orderId);
     }
-    createOrder(user, dto) {
-        return this.ordersService.createOrder(user.sub, dto);
+    createOrder(user, dto, idempotencyKey) {
+        const key = idempotencyKey?.trim();
+        if (!key || key.length > 128) {
+            throw new common_1.BadRequestException('Header Idempotency-Key là bắt buộc và tối đa 128 ký tự');
+        }
+        return this.ordersService.createOrder(user.sub, dto, key);
     }
     createStripeCheckout(user, orderId) {
         return this.ordersService.createStripeCheckout(user.sub, orderId);
@@ -56,8 +60,9 @@ __decorate([
     (0, common_1.Post)(),
     __param(0, (0, get_user_decorator_1.GetUser)()),
     __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Headers)('idempotency-key')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, create_order_dto_1.CreateOrderDto]),
+    __metadata("design:paramtypes", [Object, create_order_dto_1.CreateOrderDto, String]),
     __metadata("design:returntype", void 0)
 ], OrdersController.prototype, "createOrder", null);
 __decorate([

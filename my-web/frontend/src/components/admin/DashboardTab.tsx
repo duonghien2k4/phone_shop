@@ -44,6 +44,8 @@ interface DashboardTabProps {
 
 const paymentMethodLabels: Record<string, string> = {
   COD: 'Tiền mặt khi nhận',
+  CASH: 'Tiền mặt tại quầy',
+  CARD: 'Thẻ ngân hàng',
   VNPAY: 'VNPAY',
   MOMO: 'MoMo',
   BANK_TRANSFER: 'Chuyển khoản',
@@ -65,7 +67,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ data, onNavigateTab 
   }));
   const monthlyOrderData = monthlyData.map((item) => ({
     ...item,
-    averageOrderValue: item.orders > 0 ? item.revenue / item.orders : 0,
+    averageOrderValue:
+      item.paidOrders > 0 ? item.revenue / item.paidOrders : 0,
   }));
   const paymentRevenue = paymentMethodData.reduce((sum, item) => sum + item.revenue, 0);
   const paymentRadarData = paymentMethodData.map((item) => ({

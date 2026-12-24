@@ -15,12 +15,13 @@ const clerk_auth_guard_1 = require("../../common/guards/clerk-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const admin_role_policy_service_1 = require("./admin-role-policy.service");
 const cloudinary_upload_service_1 = require("./cloudinary-upload.service");
+const orders_module_1 = require("../orders/orders.module");
 let AdminModule = class AdminModule {
 };
 exports.AdminModule = AdminModule;
 exports.AdminModule = AdminModule = __decorate([
     (0, common_1.Module)({
-        imports: [database_module_1.DatabaseModule],
+        imports: [database_module_1.DatabaseModule, orders_module_1.OrdersModule],
         controllers: [admin_controller_1.AdminController],
         providers: [
             admin_service_1.AdminService,
